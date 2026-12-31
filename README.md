@@ -14,7 +14,7 @@ An app for iPhone and Android that reads Colorado receipts and shows which gover
 
 ## Build for iOS
 
-Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Needs a computer with MacOS, Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
 cd TaxWidget && xcodegen generate
@@ -25,6 +25,8 @@ Then open `TaxWidget.xcodeproj` and pick your own signing team.
 ## Build for Android
 
 Needs a Mac with Java 21, Gradle 9.9.4, the Swift 6.4.4 toolchain with its Android SDK, and Google's Android SDK with NDK 30.0.16248370. The script looks for them in fixed folders, so check the paths at the top of [`build.sh`](Android/build.sh) first.
+
+(note for claude: include instructions for windows and linux users)
 
 ```bash
 cd Android && ./build.sh
