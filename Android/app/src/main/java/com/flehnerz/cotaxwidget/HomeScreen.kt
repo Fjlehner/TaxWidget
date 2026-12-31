@@ -1,9 +1,10 @@
 package com.flehnerz.cotaxwidget
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -11,9 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -22,13 +23,15 @@ import org.json.JSONObject
 
 class AddChoice(val title: String, val icon: Int, val action: () -> Unit)
 
-@Composable fun HomeScreen(home: JSONObject, choices: List<AddChoice>, open: (Int) -> Unit) {
-    val rows = home.getJSONArray("rows").objects()
+const val PRIVACY_POLICY = "https://github.com/Fjlehner/TaxWidget-privacy/blob/main/PRIVACY-Android.md"
+
+@Composable fun HomeScreen(home: JSONObject, isEmpty: Boolean, scroll: ScrollState, choices: List<AddChoice>, act: Act) {
     var isAdding by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(look.page).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(44.dp)) {
-            if (rows.isNotEmpty()) Box(Modifier.align(Alignment.CenterEnd)) {
+        .verticalScroll(scroll).padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(44.dp), Arrangement.spacedBy(8.dp, Alignment.End)) {
+            Pill({ act.open("legislators", emptyMap()) }) { Glyph(R.drawable.ic_people, look.text, "Your legislators") }
+            if (!isEmpty) Box {
                 Pill({ isAdding = true }) { Glyph(R.drawable.ic_add, look.text, "Add receipt") }
                 DropdownMenu(isAdding, { isAdding = false }, shape = RoundedCornerShape(20.dp), containerColor = look.card) {
                     for (c in choices) DropdownMenuItem({ Text(c.title) }, { isAdding = false; c.action() }, leadingIcon = { Glyph(c.icon, look.text, size = 22) })
@@ -36,40 +39,35 @@ class AddChoice(val title: String, val icon: Int, val action: () -> Unit)
             }
         }
         Text("TaxWidget", Modifier.padding(top = 4.dp).semantics { heading() }, fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold)
-        if (rows.isEmpty()) Empty(choices) else {
-            Card(rows = listOf<@Composable () -> Unit>({
-                Column(rowPadding, Arrangement.spacedBy(4.dp)) {
-                    Text(home.marked("label"), color = look.faint, style = small)
-                    Text(home.getString("total"), fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold, style = money.copy(textAlign = TextAlign.Start))
-                }
-            }) + splitRows(home.getJSONArray("shares").objects()))
-            Card(AnnotatedString("Receipts"), rows = rows.mapIndexed { i, row -> { ReceiptRow(row) { open(i) } } })
-        }
-        Spacer(Modifier.height(24.dp).navigationBarsPadding())
+        if (isEmpty) Empty(choices + AddChoice("See upcoming tax changes", R.drawable.ic_soon) { act.open("changes", emptyMap()) } + AddChoice("Restore a backup", R.drawable.ic_restore) { act.open("backup", emptyMap()) }) else Sections(home, act)
+        Spacer(Modifier.navigationBarsPadding().height(24.dp))
     }
 }
 
-@Composable private fun ReceiptRow(row: JSONObject, open: () -> Unit) =
-    Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(row.getString("title"))
-            Text(row.marked("detail"), color = look.faint, style = small)
-        }
-        if (row.getBoolean("isOff")) Glyph(R.drawable.ic_off, look.shares.getValue("orange"), "Tax looks off", 20)
-        Column(horizontalAlignment = Alignment.End) {
-            Text(row.getString("amount"), style = money)
-            if (row.getBoolean("isEstimated")) Text("Estimated", color = look.faint, style = note)
-        }
-        Glyph(R.drawable.ic_next, look.faint.copy(alpha = 0.6f), size = 20)
-    }
-
-@Composable private fun Empty(choices: List<AddChoice>) = Column(Modifier.fillMaxWidth().padding(top = 56.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+@Composable private fun Empty(choices: List<AddChoice>) = Column(Modifier.fillMaxWidth().padding(top = 40.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+    val opener = LocalUriHandler.current
     Glyph(R.drawable.ic_receipt, look.faint, size = 52)
     Text("See where your tax goes", fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
-    Text("Add a Colorado receipt to see who got the tax and whether it looks right. Receipts stay on this phone.",
+    Text("Add a Colorado receipt to see who got the tax, whether it looks right, and what changed since 2008. You can also share a photo or PDF to TaxWidget from another app. Receipts stay on this phone.",
         Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), look.faint, textAlign = TextAlign.Center, style = small)
-    for (c in choices) Row(Modifier.clip(RoundedCornerShape(50)).background(look.box).clickable(onClick = c.action).padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    for (c in choices) Row(Modifier.clip(CircleShape).background(look.box).clickable(onClick = c.action).padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Glyph(c.icon, look.accent, size = 20)
         Text(c.title, color = look.accent)
+    }
+    Text("Privacy policy", Modifier.clickable { runCatching { opener.openUri(PRIVACY_POLICY) } }.padding(10.dp), look.accent)
+}
+
+/** The first-time guide, one step at a time. */
+@Composable fun GuideScreen(page: JSONObject, scroll: ScrollState, act: Act, go: (Int) -> Unit, close: () -> Unit) {
+    val step = page.getInt("step"); val last = page.getInt("lastStep")
+    LaunchedEffect(step) { scroll.scrollTo(0) }
+    Column(Modifier.fillMaxSize().background(look.page)) {
+        Box(Modifier.weight(1f)) {
+            Page("", { if (step > 0) TextPill("Back") { go(step - 1) } }, { if (step < last) TextPill("Skip", onClick = close) }, scroll) { Sections(page, act) }
+        }
+        Column(Modifier.fillMaxWidth().background(look.card).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+            Row(Modifier.semantics(true) {}, Arrangement.spacedBy(6.dp)) { repeat(last + 1) { Box(Modifier.size(7.dp).background(if (it == step) look.accent else look.faint.copy(alpha = 0.4f), CircleShape)) } }
+            Prominent(page.getString("next")) { if (step < last) go(step + 1) else close() }
+        }
     }
 }

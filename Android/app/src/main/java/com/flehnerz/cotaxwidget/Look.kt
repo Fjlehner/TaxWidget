@@ -66,16 +66,16 @@ fun marked(parts: JSONArray?): AnnotatedString = buildAnnotatedString {
 fun JSONObject.marked(key: String): AnnotatedString = marked(optJSONArray(key))
 
 /** A page with a title bar like an iPhone's: round buttons at the sides and the title in the middle. */
-@Composable fun Page(title: String, left: @Composable () -> Unit, right: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+@Composable fun Page(title: String, left: @Composable () -> Unit, right: @Composable () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(look.page).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding()) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 44.dp)) {
             Box(Modifier.align(Alignment.CenterStart)) { left() }
             Text(title, Modifier.align(Alignment.Center).padding(horizontal = 88.dp).semantics { heading() }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Box(Modifier.align(Alignment.CenterEnd)) { right() }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp)) {
             content()
-            Spacer(Modifier.height(24.dp).navigationBarsPadding())
+            Spacer(Modifier.navigationBarsPadding().height(24.dp))
         }
     }
 }
@@ -106,11 +106,6 @@ fun JSONObject.marked(key: String): AnnotatedString = marked(optJSONArray(key))
 }
 val rowPadding = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)
 
-@Composable fun Pair(name: AnnotatedString, value: String, color: Color = look.text, valueColor: Color = look.faint) = Row(rowPadding, Arrangement.spacedBy(12.dp)) {
-    Text(name, Modifier.weight(1f), color)
-    Text(value, color = valueColor, style = money)
-}
-
 @Composable fun Action(text: String, icon: Int? = null, color: Color = look.accent, onClick: () -> Unit) =
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         if (icon != null) Glyph(icon, color, size = 22)
@@ -122,24 +117,5 @@ val rowPadding = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 
     val opener = LocalUriHandler.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         for (link in links) Text(link.getString("title"), Modifier.clickable { runCatching { opener.openUri(link.getString("url")) } }.padding(vertical = 6.dp), look.accent, style = small)
-    }
-}
-
-/** A bar of each recipient's part, then a row for each. */
-fun splitRows(shares: List<JSONObject>): List<@Composable () -> Unit> {
-    val shown = shares.filter { it.getInt("cents") > 0 }
-    val bar: @Composable () -> Unit = {
-        Row(Modifier.padding(16.dp).fillMaxWidth().height(16.dp).clip(CircleShape), Arrangement.spacedBy(2.dp)) {
-            for (s in shown) Box(Modifier.weight(s.getInt("cents").toFloat()).widthIn(min = 2.dp).fillMaxHeight().background(look.shares.getValue(s.getString("color"))))
-        }
-    }
-    return (if (shown.isEmpty()) emptyList() else listOf(bar)) + shares.map { s ->
-        {
-            Row(rowPadding, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).background(look.shares.getValue(s.getString("color")), CircleShape))
-                Text(s.marked("name"), Modifier.weight(1f))
-                Text(s.getString("amount"), style = money)
-            }
-        }
     }
 }

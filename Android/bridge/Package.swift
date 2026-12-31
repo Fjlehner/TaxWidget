@@ -9,4 +9,5 @@ let package = Package(
     targets: [
         .target(name: "CJNI", dependencies: ["TaxBridge"]),
         .target(name: "TaxBridge", dependencies: [.product(name: "TaxEngine", package: "TaxEngine"), .product(name: "ReceiptReader", package: "TaxEngine")]),
+        .testTarget(name: "TaxBridgeTests", dependencies: ["TaxBridge"]),
     ])

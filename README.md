@@ -1,6 +1,6 @@
 # TaxWidget
 
-An app for iPhone and Android that reads Colorado receipts and shows which governments got the tax and who approved it. The iPhone version also shows what changed over the years.
+An app for iPhone and Android that reads Colorado receipts and shows which governments got the tax and who approved it, and what changed over the years.
 
 - `TaxEngine`: Swift package that both apps share, with the tax rules, the receipt reader and their tests
 - `TaxWidget`: the iOS app, Home Screen widget and share extension

@@ -3,7 +3,7 @@ import ReceiptReader
 import TaxEngine
 
 // The Kotlin side sends one JSON request and gets one JSON answer. It does no tax math and writes none of the tax wording.
-// The wording follows the iPhone app's ReviewView, ResultView and HomeView. Change both together.
+// The wording follows the iPhone app's screens, which are named beside each part. Change both together.
 
 struct Request: Decodable {
     struct Box: Decodable { let text: String, x, y, w, h: Double }
@@ -12,6 +12,10 @@ struct Request: Decodable {
     var form: Form?
     var forms: [Form]?
     var doubts: [Doubt]?
+    /// For "page": which screen, what is chosen on it, and the saved settings.
+    var route: String?, params: [String: String]?, settings: [String: String]?
+    /// For backups.
+    var saved: [Saved]?, times: [Double]?, text: String?
     /// The review screen's state. See `review`.
     var isTaxMissing: Bool?, isTaxFromTotal: Bool?, isTaxTyped: Bool?, areTypesChanged: Bool?
 }
@@ -107,11 +111,16 @@ struct Bridge {
         case "choices": return Choices(rules)
         case "scan": return scan(request.boxes ?? [], today: today)
         case "review": return review(request)
-        case "home": return home(request.forms ?? [])
-        case "result": return request.form.map(result) ?? Failure(error: "No receipt was sent")
+        case "page": return screen(request, today).page(request.route ?? "") ?? Failure(error: "Nothing to show")
+        case "widget": return screen(request, today).widget()
+        case "reminders": return screen(request, today).reminders()
+        case "backup": return (try? BackupFile.text(request.saved ?? [], settings: request.settings ?? [:])) ?? Failure(error: "The receipts could not be written")
+        case "restore": return BackupFile.restore(request.text ?? "", here: request.times ?? [])
         default: return Failure(error: "Unknown request")
         }
     }
+
+    private func screen(_ r: Request, _ today: TaxDate) -> Screen { Screen(bridge: self, forms: r.forms ?? [], params: r.params ?? [:], settings: r.settings ?? [:], today: today) }
 }
 
 struct Choices: Encodable {

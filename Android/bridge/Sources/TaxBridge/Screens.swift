@@ -1,82 +1,69 @@
+import Foundation
 import TaxEngine
 
-struct Share: Encodable { let name: Marked, color: String, cents: Int, amount: String }
+/// Everything one screen needs. Each function describes a screen or part of one, following the iPhone view it names.
+struct Screen {
+    let bridge: Bridge
+    let forms: [Form]
+    let params: [String: String], settings: [String: String]
+    let today: TaxDate
 
-struct Home: Encodable {
-    struct Row: Encodable { let title: String, detail: Marked, amount: String, isOff: Bool, isEstimated: Bool }
-    let label: Marked, total: String
-    let shares: [Share]
-    let rows: [Row]
-}
+    var rules: TaxRules { bridge.rules }
+    var engine: TaxEngine { bridge.engine }
 
-struct Law: Encodable {
-    struct Link: Encodable { let title: String, url: String }
-    let text: [Marked], links: [Link]
-    /// The vote, shown in a box of its own. The first line is the count.
-    let votes: [Marked], voteLinks: [Link]
-}
-
-struct ReceiptResult: Encodable {
-    struct Line: Encodable { let name: Marked, value: String }
-    struct Row: Encodable {
-        let name: Marked
-        let value: String
-        let details: [Marked]
-        let laws: [Law]
+    func page(_ route: String) -> Page? {
+        switch route {
+        case "home": home()
+        case "receipt": params["index"].flatMap { Int($0) }.flatMap { forms.indices.contains($0) ? receipt(forms[$0]) : nil }
+        case "months": months()
+        case "period": period()
+        case "taxes": taxes()
+        case "shareTaxes": shareTaxes()
+        case "changes": changes()
+        case "legislators": legislators()
+        case "record": record()
+        case "thanks": thankAll()
+        case "thankYou": thankYou()
+        case "guide": guide()
+        case "backup": backup()
+        default: nil
+        }
     }
-    struct Section: Encodable { let title: Marked, footer: Marked, rows: [Row] }
-    var title: String
-    var problem: String?
-    var place = Marked(""), total = "", charges = Marked("")
-    var lines: [Line] = []
-    /// "good", "off" or "unsure".
-    var verdictKind = "unsure", verdict = Marked("")
-    var shares: [Share] = []
-    /// Said in place of the split when there was no sales tax.
-    var noTaxNote = "No sales tax was charged."
-    var unexplained: Line?
-    var groceries: Row?
-    var splitFooter: Marked?
-    var sections: [Section] = []
-    var lessCertain: [Marked] = []
-}
 
-extension Bridge {
-    // MARK: - Home
+    // MARK: Totals (RunningTotal, TotalsView)
 
-    func home(_ forms: [Form]) -> Home {
-        var cents: [String: Int] = [:], known: [String: TaxShare] = [:], fees = 0, total = 0
+    struct Total {
+        var receipts = 0, cents = 0, feeCents = 0
+        var shares: [TaxShare] = []
+        var label = ""
+    }
+
+    func total(_ forms: [Form]) -> Total {
+        var cents: [String: Int] = [:], known: [String: TaxShare] = [:], t = Total(receipts: forms.count)
         func add(_ s: TaxShare) { cents[s.jurisdictionID, default: 0] += s.cents; known[s.jurisdictionID] = s }
-        var rows: [Home.Row] = []
         for form in forms {
-            let split = form.receipt.flatMap { try? engine.breakdown(of: $0) }
-            split?.shares.forEach(add)
+            form.receipt.flatMap { try? engine.breakdown(of: $0) }?.shares.forEach(add)
             for (id, amount) in [(FeeCheck.exciseID, form.exciseCents), (FeeCheck.driverSupportID, form.driverSupportCents)] where amount > 0 {
                 add(TaxShare(jurisdictionID: id, name: rules.name(of: id), kind: .state, cents: amount))
             }
-            let fuel = fuel(form)
+            let fuel = bridge.fuel(form)
             for c in fuel where c.kind != .fee && c.cents > 0 { add(TaxShare(jurisdictionID: c.id, name: c.name, kind: .state, cents: c.cents)) }
-            fees += form.allFeeCents + fuel.reduce(0) { $0 + ($1.kind == .fee ? $1.cents : 0) }
-            total += paid(form)
-            rows.append(.init(title: form.merchant.isEmpty ? "Receipt" : form.merchant, detail: Marked(placeAndDate(form)), amount: money(paid(form)),
-                              isOff: split?.verdict == .higher || split?.verdict == .lower, isEstimated: form.taxIsEstimated == true))
+            t.feeCents += form.allFeeCents + fuel.reduce(0) { $0 + ($1.kind == .fee ? $1.cents : 0) }
+            t.cents += bridge.paid(form)
         }
-        let label = chargesLabel(hasExcise: cents.keys.contains { $0 == FeeCheck.exciseID || FuelTax.shareIDs.contains($0) }, hasFees: fees != 0, hasDriverSupport: cents[FeeCheck.driverSupportID] != nil)
-        var shares = known.values.map { TaxShare(jurisdictionID: $0.jurisdictionID, name: $0.name, kind: $0.kind, cents: cents[$0.jurisdictionID]!) }
-            .sorted { ($0.cents, $1.name) > ($1.cents, $0.name) }.map(share)
-        if fees != 0 { shares.append(Share(name: Marked("Fees"), color: "yellow", cents: fees, amount: money(fees))) }
-        return Home(label: Marked("\(label.prefix(1).uppercased() + label.dropFirst()) on \(forms.count) \(forms.count == 1 ? "receipt" : "receipts")"),
-                    total: money(total), shares: shares, rows: rows)
+        t.shares = known.values.map { TaxShare(jurisdictionID: $0.jurisdictionID, name: $0.name, kind: $0.kind, cents: cents[$0.jurisdictionID]!) }.sorted { ($0.cents, $1.name) > ($1.cents, $0.name) }
+        t.label = chargesLabel(hasExcise: cents.keys.contains { $0 == FeeCheck.exciseID || FuelTax.shareIDs.contains($0) }, hasFees: t.feeCents != 0, hasDriverSupport: cents[FeeCheck.driverSupportID] != nil).capitalizedFirst
+        return t
     }
 
-    private func placeAndDate(_ form: Form) -> String { [rules.place(form.placeID)?.name, form.date?.short].compactMap { $0 }.joined(separator: " · ") }
+    func shares(_ t: Total) -> [Share] { t.shares.map(share) + (t.feeCents != 0 ? [Share(name: Marked("Fees"), color: "yellow", cents: t.feeCents, amount: money(t.feeCents))] : []) }
 
-    private func chargesLabel(hasExcise: Bool, hasFees: Bool, hasDriverSupport: Bool) -> String {
+    func chargesLabel(hasExcise: Bool, hasFees: Bool, hasDriverSupport: Bool) -> String {
         let parts = [hasExcise ? "taxes" : "sales tax"] + (hasFees ? ["fees"] : []) + (hasDriverSupport ? ["DSO funding"] : [])
         return parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1] : parts[0]
     }
 
-    private func share(_ s: TaxShare) -> Share {
+    func share(_ s: TaxShare) -> Share {
         let color = switch s.kind {
         case .state where FuelTax.shareIDs.contains(s.jurisdictionID): s.jurisdictionID == "co-fuel-tax" ? "blue" : s.jurisdictionID == "us-fuel-tax" ? "gray" : "green"
         case .state: s.jurisdictionID == FeeCheck.exciseID ? "red" : s.jurisdictionID == FeeCheck.driverSupportID ? "brown" : "indigo"
@@ -88,151 +75,205 @@ extension Bridge {
         return Share(name: Marked(s.name), color: color, cents: s.cents, amount: money(s.cents))
     }
 
-    // MARK: - One receipt
+    private func totals(_ shown: [Form], _ period: Period) -> [Element] {
+        let t = total(shown)
+        return [.stack([.text("\(t.label) on \(count(t.receipts, "receipt"))\(period == .all ? "" : " in \(period.title)")", "faint"), .text(money(t.cents), "big")])] + Element.split(shares(t))
+    }
 
-    func result(_ form: Form) -> any Encodable {
-        var r = ReceiptResult(title: form.merchant.isEmpty ? "Receipt" : form.merchant)
-        guard let receipt = form.receipt else { r.problem = "Something about this receipt is missing. Tap Edit to check it."; return r }
-        let b: TaxBreakdown
-        do { b = try engine.breakdown(of: receipt) } catch {
-            r.problem = switch error as? TaxError {
-            case .dateNotCovered: "Rates for this place don't go back to that date yet."
-            case .negativeCategoryTotal: "The discounts add up to more than the items. Tap Edit to check the amounts."
-            default: "Something about this receipt couldn't be calculated. Tap Edit to check it."
+    // MARK: Home (HomeView)
+
+    func placeAndDate(_ form: Form) -> String { [rules.place(form.placeID)?.name, form.date?.short].compactMap { $0 }.joined(separator: " · ") }
+
+    private func receiptRows(_ period: Period) -> [Element] {
+        forms.enumerated().filter { period.contains($1.date) }.map { i, form in
+            let verdict = form.receipt.flatMap { try? engine.breakdown(of: $0) }?.verdict
+            var row = Element.go(form.merchant.isEmpty ? "Receipt" : form.merchant, "receipt", ["index": String(i)], detail: placeAndDate(form), value: money(bridge.paid(form)))
+            if form.taxIsEstimated == true { row.style = "estimated" }
+            if verdict == .higher || verdict == .lower { row.isOn = false }
+            return row
+        }
+    }
+
+    /// The chosen period, or all time once its last receipt is gone.
+    private var chosenPeriod: Period {
+        let p = Period(params["period"])
+        return forms.contains { p.contains($0.date) } ? p : .all
+    }
+
+    private func periodPicker(_ chosen: Period) -> Element {
+        let months = Set(forms.compactMap(\.date).map { $0.year * 12 + $0.month - 1 }).sorted(by: >).map { Period.month($0 / 12, $0 % 12 + 1) }
+        return .pick("Show", "period", chosen.id, [.init(id: "all", name: Marked("All time"))] + months.map { .init(id: $0.id, name: Marked($0.title), group: "Months") }
+            + years.map { .init(id: String($0), name: Marked(String($0)), group: "Years") })
+    }
+    private var years: [Int] { Set(forms.compactMap { $0.date?.year }).sorted(by: >) }
+
+    private func home() -> Page {
+        let period = chosenPeriod
+        var page = Page(title: "TaxWidget")
+        if let changes = YearOfChanges(self, placeID: cityID), !changes.list.isEmpty { page.sections.append(Section([nextChange(changes)])) }
+        page.sections += [
+            Section([periodPicker(period)] + totals(forms.filter { period.contains($0.date) }, period) + [
+                .go("What each tax cost you", "taxes", ["period": period.id]), .go("Month by month", "months"), .go("Thank your politicians", "thanks"),
+            ]),
+            Section("Receipts", receiptRows(period)),
+            Section([.go("Back up and restore", "backup"), .links([("Privacy policy", Self.policy)])]),
+        ]
+        return page
+    }
+    static let policy = "https://github.com/Fjlehner/TaxWidget-privacy/blob/main/PRIVACY-Android.md"
+
+    // MARK: Month by month (MonthsView, PeriodView)
+
+    private func months() -> Page {
+        let year = params["year"].flatMap { Int($0) }.flatMap { years.contains($0) ? $0 : nil } ?? years.first ?? today.year
+        let months = (1...12).map { m in (number: m, total: total(forms.filter { Period.month(year, m).contains($0.date) })) }
+        let all = total(forms.filter { $0.date?.year == year }), undated = forms.filter { $0.date == nil }.count
+        var top: [Element] = years.count > 1 ? [.pick("Year", "year", String(year), years.map { .init(id: String($0), name: Marked(String($0))) })] : []
+        top.append(.stack([.text("\(all.label) in \(year)", "faint"), .text(money(all.cents), "big")]))
+        top.append(.chart(months.map { .init(name: monthNames[$0.number - 1], letter: String(monthNames[$0.number - 1].prefix(1)), cents: $0.total.cents, amount: money($0.total.cents)) }))
+        return Page(title: "Month by month", sections: [
+            Section(footer: "By the date on each receipt." + (undated > 0 ? " \(undated == 1 ? "1 receipt has" : "\(undated) receipts have") no date, so \(undated == 1 ? "it's" : "they're") only in the all-time total." : ""), top),
+            Section("Months", months.reversed().filter { $0.total.receipts > 0 }.map { m in
+                .go(monthNames[m.number - 1], "period", ["period": Period.month(year, m.number).id], detail: count(m.total.receipts, "receipt"), value: money(m.total.cents))
+            }),
+        ])
+    }
+
+    private func period() -> Page {
+        let p = Period(params["period"])
+        return Page(title: p.title, sections: [Section(totals(forms.filter { p.contains($0.date) }, p) + [.go("What each tax cost you", "taxes", ["period": p.id])]), Section("Receipts", receiptRows(p))])
+    }
+
+    // MARK: What each tax cost you (TaxReport, TaxesView, ShareTaxesView)
+
+    struct Report {
+        let total: Total, paid: PaidByTax
+        /// Tax that couldn't be tied to a law, and how many receipts it's from.
+        let unsorted: Int, unsortedCount: Int
+        /// "At least" when older increases can't be separated, or some tax couldn't be sorted.
+        let addedText: String
+    }
+    private var start: String { String(rules.coverageFrom.year) }
+
+    private func report(_ shown: [Form]) -> Report {
+        let paid = engine.paidByTax(on: shown.compactMap(\.receipt))
+        // Receipts missing a date, city or tax can't be split at all, but their charges are still in the total.
+        let unread = shown.filter { $0.receipt == nil && bridge.paid($0) != 0 }
+        let unsorted = paid.unsortedCents + unread.reduce(0) { $0 + bridge.paid($1) }
+        let hasGaps = unsorted != 0 || paid.older.contains { $0.from.map { $0 > rules.coverageFrom } ?? false }
+        return Report(total: total(shown), paid: paid, unsorted: unsorted, unsortedCount: paid.unsortedReceipts + unread.count, addedText: "\(hasGaps ? "At least " : "")\(money(paid.addedCents))")
+    }
+    private func title(_ line: PaidByTax.Line) -> String { line.officialName ?? line.law?.reason.heading ?? "A change by \(line.charger ?? "a government")" }
+    private func dollars(_ cents: Int) -> String { (cents < 0 ? "−" : "") + money(abs(cents)) }
+
+    private func taxes() -> Page {
+        let period = chosenPeriod, r = report(forms.filter { period.contains($0.date) }), paid = r.paid
+        var top: [Element] = [.text("\(r.total.label)\(period == .all ? "" : " in \(period.title)")", "faint"), .text(money(r.total.cents), "big")]
+        if paid.addedCents > 0 { top.append(.text("\(r.addedText) of it comes from taxes added since \(start).")) }
+        var page = Page(title: "What each tax cost you", sections: [Section([periodPicker(period), .stack(top)] + (r.total.cents > 0 ? [.button("Share as images", icon: "share", route: "shareTaxes", ["period": period.id])] : []))])
+        if !paid.added.isEmpty {
+            page.sections.append(Section("Added since \(start)", footer: "The most expensive first. Sales tax amounts are calculated from the rates on each receipt's date.", paid.added.map { line in
+                .stack([.pair(title(line), dollars(line.cents), style: "headline")] + (line.cents < 0 ? [.text("This change lowered your tax.", "faint")] : [])
+                    + (line.law.map { law($0, paidCents: 0) } ?? [.text("\(line.from.map { "Since \($0.short). " } ?? "")Reason not confirmed.", "small")]))
+            }))
+        }
+        if !paid.centers.isEmpty {
+            page.sections.append(Section("Shopping center charges", footer: "Added by the shopping center, not by a tax law in this app.", paid.centers.map { .pair($0.officialName ?? $0.id, money($0.cents)) }))
+        }
+        // Records for some shopping centers begin later, so their rates are kept apart.
+        for from in Set(paid.older.compactMap(\.from)).sorted() {
+            let isLate = from > rules.coverageFrom
+            page.sections.append(Section(isLate ? "Rates at shopping centers" : "Older rates",
+                                         footer: isLate ? "The app's records for this shopping center begin \(from.short), so any earlier increases are included here."
+                                             : "What the tax rates already in place at the start of \(start), when the app's records begin, still cost you.",
+                                         paid.older.filter { $0.from == from }.map { .pair($0.charger ?? $0.id, money($0.cents)) }))
+        }
+        if r.unsorted != 0 {
+            page.sections.append(Section(footer: "From \(count(r.unsortedCount, "receipt")) with no date or city, or with sales tax that doesn't clearly match the rates.", [.pair("Not broken down", money(r.unsorted))]))
+        }
+        return page
+    }
+
+    private func shareTaxes() -> Page {
+        let period = chosenPeriod, r = report(forms.filter { period.contains($0.date) }), added = r.paid.added
+        let usual = Set(added.prefix(6).map(\.id)), flipped = Set((params["flipped"] ?? "").parts)
+        func isNamed(_ id: String) -> Bool { usual.contains(id) != flipped.contains(id) }
+        let cards = taxCards(r, named: added.filter { isNamed($0.id) }, period: period)
+        var page = Page(title: "Share the report", sections: [Section(isPlain: true, [.cards(cards)] + note("The names of cities and counties hint at where you live or shop. The images never show stores, dates or items.", cards))])
+        if !added.isEmpty {
+            page.sections.append(Section("Named on the images", footer: "Anything you turn off is counted under other changes, so the images still add up.", added.map { line in
+                .toggle(title(line), "flipped", isOn: isNamed(line.id), to: flipped.symmetricDifference([line.id]).sorted().joined(separator: separator), detail: dollars(line.cents))
+            }))
+        }
+        return page
+    }
+
+    private func taxCards(_ r: Report, named: [PaidByTax.Line], period: Period) -> [Card] {
+        let span = switch period { case .all: ""; case .year: " in one year"; case .month: " in one month" }
+        let pages = named.pages(ofAtMost: 3), source = Card.Part.text("Sales tax amounts are calculated from published rates.", 11, color: "soft", lines: 1)
+        let centers = r.paid.centers.reduce(0) { $0 + $1.cents }, older = r.paid.older.reduce(0) { $0 + $1.cents }
+        var rows: [Card.Part] = []
+        if r.paid.addedCents != 0 { rows.append(.row("Taxes added since \(start)", dollars(r.paid.addedCents), bold: true)) }
+        if centers != 0 { rows.append(.row("Shopping center charges", dollars(centers), gap: 10)) }
+        if older != 0 { rows.append(.row("Older sales tax rates", dollars(older), gap: 10)) }
+        if r.unsorted != 0 { rows.append(.row("Not broken down", dollars(r.unsorted), gap: 10)) }
+        let first = Card(top: [.text("What Colorado taxes cost me", 29, bold: true)],
+                         parts: [.text(money(r.total.cents), 60, bold: true, color: "gold", lines: 1, gap: 6), .text("on \(count(r.total.receipts, "receipt"))\(span)", bold: true), .space] + rows + [.space, source, .rule],
+                         page: pages.isEmpty ? nil : "1 of \(pages.count + 1)")
+        let others = r.paid.addedCents - named.reduce(0) { $0 + $1.cents }, hidden = r.paid.added.count - named.count
+        return [first] + pages.enumerated().map { i, lines in
+            var rows = lines.enumerated().map { n, line in
+                Card.Part.row(title(line), dollars(line.cents), detail: line.law.flatMap { rules.decision(for: $0.reason) }.map(decided), bold: true, gap: n == 0 ? 0 : 12)
             }
-            return r
-        }
-        let isEstimated = form.taxIsEstimated == true, hidden = engine.hiddenTaxes(in: receipt), fuel = fuel(form)
-        (r.place, r.total) = (Marked(placeAndDate(form)), money(paid(form)))
-        r.charges = Marked(chargesLabel(hasExcise: form.exciseCents != 0 || fuel.contains { $0.kind != .fee }, hasFees: form.allFeeCents != 0 || fuel.contains { $0.kind == .fee }, hasDriverSupport: form.driverSupportCents != 0)
-            + (form.totalCents.map { ", out of \(money($0)) paid" } ?? " on \(money(form.subtotalCents))"))
-        r.lines = [.init(name: Marked(isEstimated ? "Sales tax, estimated" : "Sales tax"), value: money(b.printedTaxCents))]
-        if !fuel.isEmpty { r.lines.append(.init(name: Marked("Taxes and fees in the fuel price"), value: money(fuel.reduce(0) { $0 + $1.cents }))) }
-        if form.exciseCents != 0 { r.lines.append(.init(name: Marked(rules.name(of: FeeCheck.exciseID)), value: money(form.exciseCents))) }
-        if form.allFeeCents != 0 { r.lines.append(.init(name: Marked("Fees"), value: money(form.allFeeCents))) }
-        if form.driverSupportCents != 0 { r.lines.append(.init(name: Marked(rules.name(of: FeeCheck.driverSupportID)), value: money(form.driverSupportCents))) }
-        r.lines += hidden.map { .init(name: Marked($0.tax.name), value: $0.tax.jurisdiction == nil ? "Hidden in the price" : "Not counted") }
-        r.verdictKind = isEstimated ? "unsure" : b.verdict == .matches ? "good" : b.verdict == .higher || b.verdict == .lower ? "off" : "unsure"
-        r.verdict = Marked(verdict(b, isEstimated: isEstimated))
-
-        r.shares = b.shares.map(share)
-        if b.unattributedCents != 0 { r.unexplained = .init(name: Marked(b.unattributedCents > 0 ? "Not explained" : "Less than expected"), value: money(b.unattributedCents)) }
-        let food = b.groceryShares.reduce(0) { $0 + $1.cents }
-        if food > 0 { r.groceries = .init(name: Marked("Tax on groceries"), value: money(food), details: [Marked("Included above. Charged by \(list(b.groceryShares.map(\.name))).")], laws: []) }
-        if b.printedTaxCents != 0 {
-            r.splitFooter = Marked("\(isEstimated ? "The receipt doesn't show the sales tax, so it is estimated." : "The sales tax comes from the receipt.") The split is calculated from the rates on that date.")
-        }
-
-        func charges(_ title: String, _ footer: String, where include: (FeeCheck) -> Bool) {
-            let rows = b.fees.filter(include).map { fee in
-                let detail = switch fee.status {
-                case .matches: "Matches the expected amount"
-                case .higher, .lower: "Expected \(money(fee.expectedCents ?? 0))"
-                case .notShown: "Not on the receipt. The seller may have paid it."
-                case .notChecked: "No amount to check against"
-                }
-                return ReceiptResult.Row(name: Marked(fee.name), value: money(fee.printedCents ?? 0), details: [Marked(detail)], laws: rules.law(behind: fee.id).map { [law($0)] } ?? [])
-            }
-            if !rows.isEmpty { r.sections.append(.init(title: Marked(title), footer: Marked(footer), rows: rows)) }
-        }
-        charges("Excise tax", "This tax is charged separately from sales tax.") { $0.id == FeeCheck.exciseID }
-        if !fuel.isEmpty {
-            if receipt.isOnlyFuel { r.noTaxNote = "None was charged. Fuel is taxed by the gallon instead." }
-            r.sections.append(.init(title: Marked("Hidden in the fuel price"),
-                                    footer: Marked("Worked out from \(FuelCharge.gallons(receipt.lines.reduce(0) { $0 + ($1.gallonThousandths ?? 0) })) gallons and the rates on that date. Fuel suppliers pay these, and the pump price covers them."),
-                                    rows: fuel.map { c in .init(name: Marked(c.name), value: money(c.cents), details: [Marked("\(list(c.perGallon.map(FuelCharge.rate))) a gallon")], laws: rules.law(behind: c.id).map { [law($0)] } ?? []) }))
-        }
-        for (tax, price) in hidden { if let section = section(tax, priceCents: price, on: receipt.date) { r.sections.append(section) } }
-        let named = engine.namedTaxes(in: receipt).map { tax in
-            ReceiptResult.Row(name: Marked(tax.name), value: money(tax.cents),
-                              details: [Marked("\(percent(Double(tax.ratePer100k) / 1000, digits: 2)) of \(money(tax.priceCents)), charged by \(rules.name(of: tax.jurisdictionID))")], laws: tax.laws.map(law))
-        }
-        if !named.isEmpty {
-            r.sections.append(.init(title: Marked("Special taxes in the sales tax"), footer: Marked("Already counted in the sales tax above. Calculated from the rates on that date."), rows: named))
-        }
-        charges("Fees", "Fees are charged separately from sales tax.") { $0.id != FeeCheck.exciseID && $0.id != FeeCheck.driverSupportID }
-        charges("DSO funding", "The state calls this \"DSO Funding\", paid by ride companies as \"TNC Contributions\". It is charged separately from sales tax.") { $0.id == FeeCheck.driverSupportID }
-
-        r.lessCertain = b.unverifiedItems.map { Marked("How \(rules.name(of: $0.jurisdictionID)) treats \($0.category == .ride ? "rides" : $0.category.title.lowercased()) isn't confirmed.") }
-            + b.weakRates.map { Marked("The rate for \(rules.name(of: $0.jurisdictionID)) \($0.confidence == .secondary ? "comes from a secondary source" : "isn't confirmed for this date").") }
-        return r
-    }
-
-    private func verdict(_ r: TaxBreakdown, isEstimated: Bool) -> String {
-        if isEstimated { return "The receipt doesn't show the sales tax, so this is an estimate from that day's rates." }
-        switch r.verdict {
-        case .matches: return "The sales tax matches the expected amount."
-        case .higher:
-            let start = "The sales tax looks \(money(r.printedTaxCents - r.expectedHighCents)) higher than expected."
-            guard let early = r.chargedEarly else { return start }
-            return start + " It fits a rate for \(rules.name(of: early.jurisdictionID)) that doesn't start until \(early.startsOn.short)."
-        case .lower:
-            let start = "The sales tax looks \(money(r.expectedLowCents - r.printedTaxCents)) lower than expected."
-            guard let old = r.outdatedRate else { return start }
-            return start + " It fits a rate for \(rules.name(of: old.jurisdictionID)) that ended \(old.endedOn.short), so the store may not have updated its register."
-        case .uncertain: return (r.printedTaxCents == 0 ? "No sales tax was charged. That" : "The sales tax") + " could be right, but some of the rules aren't confirmed."
-        case .notChecked: return "Rates for this date haven't been checked yet, so this is an estimate."
+            if i == pages.count - 1, hidden > 0 { rows.append(.row("\(hidden) other \(hidden == 1 ? "change" : "changes") since \(start)", dollars(others), gap: 12)) }
+            return Card(top: [.text("Colorado taxes added since \(start)", 22, bold: true), .text("What they cost me\(span)", 15, gap: 2)], parts: [.space] + rows + [.space, source, .rule], page: "\(i + 2) of \(pages.count + 1)")
         }
     }
 
-    /// A tax the store's supplier paid, which no receipt shows.
-    private func section(_ tax: HiddenTax, priceCents: Int, on date: TaxDate) -> ReceiptResult.Section? {
-        guard let rate = tax.rate(on: date) else { return nil }
-        func amount(_ r: HiddenTax.Rate) -> String { r.packCents.map(money) ?? percent(Double(r.ratePer100k ?? 0) / 1000, digits: 1) }
-        let who = rules.jurisdictions.first { $0.id == tax.jurisdiction }.map { "The \($0.name) charges" } ?? "The state charges the wholesaler"
-        let next = tax.nextRate(after: date).map { ", going to \(amount($0)) on \($0.from.short)" } ?? ""
-        var details: [String] = []
-        if let pack = rate.packCents {
-            details.append("\(who) \(amount(rate)) for each pack of 20 cigarettes\(next). A carton of 10 packs is \(money(pack * 10)).")
-        } else {
-            details.append("The state charges the \(tax.payer ?? "distributor") \(amount(rate)) of \(tax.basis ?? "the manufacturer's list price")\(next).")
-        }
-        if let most = tax.mostCents(inPrice: priceCents, on: date) {
-            details.append("Usually no more than about \(money(most)) of the \(money(priceCents)) price. It could be more if the supplier gave a discount or the store sold at a loss.")
-        }
-        if let note = rate.note { details.append(note) }
-        let footer = (rate.packCents == nil ? "Receipts don't show \(tax.basis == nil ? "the list price" : "that amount"), so the exact amount isn't known and isn't in the total above. "
-            : "The app doesn't count packs, so this isn't in the total above. ") + tax.footnote
-        return .init(title: Marked(tax.jurisdiction == nil ? "Hidden in the price" : "City tax"), footer: Marked(footer),
-                     rows: [.init(name: Marked(tax.name), value: rate.packCents == nil ? "Amount not shown" : "\(amount(rate)) a pack", details: details.map(Marked.init), laws: [law(tax.law(on: date))])])
+    /// Who decided on it, in a few words.
+    private func decided(_ d: Decision) -> String {
+        d.kind == .legislature ? "\(d.name), passed by the legislature" + (d.yesHundredths == nil ? "" : ", then approved by voters") : "Approved by voters"
     }
 
-    // MARK: - The law and the votes behind a charge
+    func note(_ text: String, _ cards: [Card]) -> [Element] { [.text(text + (cards.count > 4 ? " X allows 4 images in one post." : ""), "note")] }
 
-    private func law(_ law: ChargeLaw) -> Law {
-        var links = [Law.Link(title: "Source", url: law.reason.source)]
-        if let url = law.explainedBy { links.append(.init(title: "Uber's explanation", url: url)) }
-        let (votes, voteLinks) = rules.decision(for: law.reason).map(votes) ?? ([], [])
-        return Law(text: [Marked((law.from.map { "Since \($0.short). " } ?? "") + "Brought about by \(law.reason.authority)." + (law.note.map { " " + $0 } ?? "")),
-                          Marked("Alleged Purpose: \(law.reason.purpose)")],
-                   links: links, votes: votes.map(Marked.init), voteLinks: voteLinks)
+    // MARK: Back up and restore (BackupView)
+
+    private func backup() -> Page {
+        var page = Page(title: "Back up and restore")
+        if !forms.isEmpty {
+            page.sections.append(Section(footer: "Puts \(count(forms.count, "receipt")) in a file, where you choose. The file lists stores, dates and items, plus your city and districts, and isn't locked with a password. It has no photos.",
+                                         [.button("Save a backup", icon: "save", route: "saveBackup")]))
+        }
+        page.sections.append(Section(footer: "Adds the receipts in a backup to the ones already here. Receipts you already have aren't added twice. A backup from the iPhone app works too.", [.button("Restore a backup", icon: "restore", route: "openBackup")]))
+        return page
     }
 
-    private func votes(_ d: Decision) -> ([String], [Law.Link]) {
-        var text: [String] = [], links: [Law.Link] = []
-        func link(_ title: String, _ url: String?) { if let url { links.append(.init(title: title, url: url)) } }
-        func share(_ hundredths: Int) -> String { percent(Double(hundredths) / 100, digits: 2) }
-        switch d.kind {
-        case .legislature:
-            if let house = d.house, let senate = d.senate {
-                text.append("House \(house.yes)–\(house.no), Senate \(senate.yes)–\(senate.no)")
-                if let yes = d.yesHundredths { text.append("Voters then approved it: \(share(yes)) yes, \(share(10_000 - yes)) no") }
-                if let governor = d.signedBy { text.append("Signed by \(governor)") }
-                if let sponsors = d.sponsors { text.append("Original sponsors: \(list(sponsors.originalNames))") }
-                if let note = d.note { text.append(note) }
-                link("House vote", house.source); link("Senate vote", senate.source); link("Original bill", d.sponsors?.source); link("Result", d.resultSource)
-            } else {
-                text.append("\(d.name): individual votes weren't found.")
-                if let signed = rules.signedLaws.first(where: { $0.name == d.name }) { text.append("Signed by \(signed.governor)") }
-            }
-        case .voters:
-            text.append(d.yesHundredths.map { "Voters: \(share($0)) yes, \(share(10_000 - $0)) no" } ?? "Voters approved this. The vote count wasn't found.")
-            if d.yesHundredths != nil, d.count == .electionNight { text.append("Election-night count. The final count may differ slightly.") }
-            if d.yesHundredths != nil, d.count == .reported { text.append("As reported, not checked against the certified count.") }
-            if let by = d.placedBy { text.append(by == "a citizen petition" ? "Put on the ballot by a citizen petition." : "Put on the ballot by \(by).") }
-            text.append("Voters decided this, not your state legislators.")
-            link("Result", d.source); link("Vote to put it on the ballot", d.referral?.source)
+    // MARK: Home screen widget (RunningTotalView)
+
+    struct WidgetTotals: Encodable {
+        struct One: Encodable { let label: Marked, total: String, receipts: String; let shares: [Share], rows: [Share] }
+        var all: One?
+        /// By "2026" and "2026-12". Only this month and year onward, since the widget never looks back.
+        var periods: [String: One] = [:]
+    }
+
+    func widget() -> WidgetTotals {
+        func one(_ forms: [Form]) -> WidgetTotals.One? {
+            let t = total(forms), shown = t.shares.count > 4 ? 3 : 4, rest = t.shares.dropFirst(shown).reduce(0) { $0 + $1.cents }
+            guard t.receipts > 0 else { return nil }
+            var rows = t.shares.prefix(shown).map(share)
+            if rest != 0 { rows.append(Share(name: Marked("Others"), color: "gray", cents: rest, amount: money(rest))) }
+            if t.feeCents != 0 { rows.append(Share(name: Marked("Fees"), color: "yellow", cents: t.feeCents, amount: money(t.feeCents))) }
+            return .init(label: Marked(t.label), total: money(t.cents), receipts: count(t.receipts, "receipt"), shares: shares(t), rows: rows)
         }
-        return (text, links)
+        var result = WidgetTotals(all: one(forms))
+        let dates = forms.compactMap(\.date)
+        for y in Set(dates.map(\.year)) where y >= today.year { result.periods[String(y)] = one(forms.filter { $0.date?.year == y }) }
+        for key in Set(dates.filter { ($0.year, $0.month) >= (today.year, today.month) }.map { $0.year * 12 + $0.month - 1 }) {
+            let p = Period.month(key / 12, key % 12 + 1)
+            result.periods[p.id] = one(forms.filter { p.contains($0.date) })
+        }
+        return result
     }
 }

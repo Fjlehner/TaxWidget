@@ -30,7 +30,7 @@ object Scanner {
     /** Returns the scan's form and warnings. */
     suspend fun read(context: Context, uri: Uri): JSONObject = withContext(Dispatchers.IO) {
         val boxes = JSONArray()
-        if (context.contentResolver.getType(uri) == "application/pdf") readPdf(context, uri, boxes) else recognize(photo(context, uri), 0, boxes)
+        if (context.contentResolver.getType(uri) == "application/pdf" || uri.path.orEmpty().endsWith(".pdf")) readPdf(context, uri, boxes) else recognize(photo(context, uri), 0, boxes)
         if (boxes.length() == 0) throw ScanError("No text was found. Try a sharper photo, or enter the receipt by hand.")
         Engine.ask("scan", "boxes" to boxes)
     }
