@@ -9,8 +9,8 @@ An app for iPhone and Android that reads Colorado receipts and shows which gover
 
 | | About the app | Privacy policy |
 |---|---|---|
-| **iOS** | [TaxWidget for iOS](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/ABOUT-iOS.md) | [iOS policy](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/README.md) |
-| **Android** | [TaxWidget for Android](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/ABOUT-Android.md) | [Android policy](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/PRIVACY-Android.md) |
+| **iOS** | [TaxWidget for iOS](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/README-iOS.md) | [iOS policy](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/PRIVACY-iOS.md) |
+| **Android** | [TaxWidget for Android](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/README-Android.md) | [Android policy](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/PRIVACY-Android.md) |
 
 ## Build for iOS
 
