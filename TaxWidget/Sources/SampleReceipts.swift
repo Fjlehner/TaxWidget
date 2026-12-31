@@ -1,0 +1,142 @@
+#if DEBUG
+import Foundation
+import ReceiptReader
+import SwiftData
+import TaxEngine
+
+/// Made-up receipts for screenshots: launch with -samples YES, or -firstRun YES for none. They live in memory, so saved receipts aren't touched.
+enum SampleReceipts {
+    static var isFirstRun: Bool { UserDefaults.standard.bool(forKey: "firstRun") }
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: "samples") || isFirstRun }
+
+    /// -aiReview YES opens the review screen as Apple's model would leave it. The simulator may not have the model.
+    static var review: ReceiptDraft? {
+        // -taxReview YES opens it with a misread tax, and no total to show that.
+        if isOn, UserDefaults.standard.bool(forKey: "taxReview") {
+            var draft = ReceiptDraft()
+            (draft.merchant, draft.placeID, draft.date, draft.taxCents) = ("Vape shop", "loveland", TaxDate("2026-12-20"), 190)
+            draft.items = [.init(name: "Vape", cents: 2299, category: .vape)]
+            return draft
+        }
+        // -noTax YES opens it with no tax, city or date found. -noTaxTotal adds a total, in cents.
+        if isOn, UserDefaults.standard.bool(forKey: "noTax") {
+            var draft = ReceiptDraft()
+            draft.items = [.init(name: "ENERGY DRINK", cents: 450, category: .general), .init(name: "SODA 20 OZ", cents: 250, category: .general), .init(name: "CANDY", cents: 300, category: .general)]
+            let total = UserDefaults.standard.integer(forKey: "noTaxTotal")
+            (draft.merchant, draft.totalCents, draft.doubts) = ("Corner store", total > 0 ? total : nil, [.noTax, .noPlace, .noDate])
+            return draft
+        }
+        guard isOn, UserDefaults.standard.bool(forKey: "aiReview") else { return nil }
+        var draft = ReceiptDraft()
+        (draft.merchant, draft.placeID, draft.date) = ("Corner Market", "denver", TaxDate("2026-12-01"))
+        draft.items = [.init(name: "CHIX THIGH", cents: 899, category: .groceries), .init(name: "TIDE PODS", cents: 1399, category: .general)]
+        (draft.taxCents, draft.totalCents, draft.doubts) = (128, 2426, [.amountsFromAI, .typesFromAI])
+        return draft
+    }
+
+    @MainActor static func container() throws -> ModelContainer {
+        // -editTest YES keeps one wrong receipt in a file of its own, to check that edits outlast the app.
+        if UserDefaults.standard.bool(forKey: "editTest") {
+            let container = try ModelContainer(for: SavedReceipt.self, configurations: ModelConfiguration(url: .temporaryDirectory.appending(path: "edit-test.store")))
+            if try container.mainContext.fetchCount(FetchDescriptor<SavedReceipt>()) == 0 {
+                var wrong = try form("Test shop", "loveland", "2026-12-20", .general, 22_99)
+                (wrong.taxCents, wrong.totalCents) = (190, nil)
+                container.mainContext.insert(SavedReceipt(form: wrong))
+                try container.mainContext.save()
+            }
+            return container
+        }
+        let container = try ModelContainer(for: SavedReceipt.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        if isFirstRun { return container }
+        for (offset, form) in try forms().enumerated() {
+            let saved = SavedReceipt(form: form)
+            saved.addedAt = .now.addingTimeInterval(Double(offset))
+            container.mainContext.insert(saved)
+        }
+        return container
+    }
+
+    private static func forms() throws -> [ReceiptForm] {
+        // -months YES adds receipts spread over two years.
+        if UserDefaults.standard.bool(forKey: "months") {
+            return try [("2025-11-08", 80), ("2026-02-14", 140), ("2026-05-02", 60), ("2026-05-20", 210), ("2026-09-12", 95), ("2026-11-27", 320), ("2026-12-19", 180)]
+                .map { try form("Store", "fort-collins", $0.0, .general, $0.1 * 100) }
+        }
+        // -foodAndAmmo YES adds receipts with grocery and ammunition tax.
+        if UserDefaults.standard.bool(forKey: "foodAndAmmo") {
+            var ammo = try form("Ranch store", "fort-collins", "2026-12-20", .ammunition, 100_00)
+            ammo.feeCents[FeeCheck.exciseID] = 650; ammo.taxCents = 884; ammo.totalCents = 115_34
+            // As saved before the app knew about the ammunition tax.
+            var missed = ammo
+            missed.merchant = "Older receipt"; missed.items[0].category = .general; missed.feeCents = [:]
+            return [try form("Grocery store", "fort-collins", "2026-12-21", .groceries, 80_00), ammo, missed]
+        }
+        // -fuel YES adds gas and diesel, and one with no gallons yet.
+        if UserDefaults.standard.bool(forKey: "fuel") {
+            func fuel(_ category: ItemCategory, _ cents: Int, _ gallons: Int?, on date: String) -> ReceiptForm {
+                var f = ReceiptForm()
+                (f.merchant, f.placeID, f.date, f.taxCents, f.totalCents) = ("Gas station", "loveland", TaxDate(date), 0, cents)
+                f.items = [.init(name: category.title, cents: cents, category: category, gallonThousandths: gallons)]
+                return f
+            }
+            return [fuel(.gasoline, 44_99, 12_500, on: "2026-10-16"), fuel(.diesel, 83_98, 20_000, on: "2026-12-05"), fuel(.gasoline, 40_00, nil, on: "2026-12-12")]
+        }
+        // -vapes YES adds vapes in two cities, one with its own tax on them.
+        if UserDefaults.standard.bool(forKey: "vapes") {
+            return [try form("Vape shop", "loveland", "2026-12-20", .vape, 20_00), try form("Boulder vape shop", "boulder", "2026-12-21", .vape, 20_00)]
+        }
+        // -tobacco YES adds cigarettes in two cities, only one of which taxes them, and cigars.
+        if UserDefaults.standard.bool(forKey: "tobacco") {
+            return [try form("Smoke shop", "loveland", "2026-12-20", .cigarettes, 10_00), try form("Gas station", "fort-collins", "2026-12-21", .cigarettes, 10_00),
+                    try form("Cigar shop", "loveland", "2026-12-22", .tobacco, 20_00)]
+        }
+        // -marijuana YES adds recreational and medical marijuana. The receipts are made up.
+        if UserDefaults.standard.bool(forKey: "marijuana") {
+            return [try form("Recreational store", "denver", "2026-12-20", .retailMarijuana, 40_00), try form("Recreational store", "loveland", "2026-12-21", .retailMarijuana, 40_00),
+                    try form("Medical store", "boulder", "2026-12-22", .medicalMarijuana, 40_00)]
+        }
+        // -aspen YES adds a receipt of each kind Aspen taxes differently.
+        if UserDefaults.standard.bool(forKey: "aspen") {
+            return [try form("Ski shop", "aspen", "2026-12-20", .general, 100_00), try form("Grocery store", "aspen", "2026-12-21", .groceries, 80_00),
+                    try form("Smoke shop", "aspen", "2026-12-22", .vape, 20_00), try form("Corner store", "aspen", "2026-12-23", .cigarettes, 12_00)]
+        }
+        // -lakewood YES adds a receipt of each kind Lakewood taxes differently.
+        if UserDefaults.standard.bool(forKey: "lakewood") {
+            var mall = try form("Belmar store", "lakewood-belmar", "2026-12-22", .general, 75_00)
+            mall.feeCents["lakewood-belmar-pif"] = 188; mall.totalCents = 75_00 + mall.taxAndFeeCents
+            return [try form("Shoe store", "lakewood", "2027-01-02", .general, 100_00), try form("Grocery store", "lakewood", "2026-12-20", .groceries, 80_00),
+                    try form("Corner store", "lakewood", "2026-12-21", .cigarettes, 12_00), mall]
+        }
+        // -wheatRidge YES adds a 2027 receipt from each part of the city.
+        if UserDefaults.standard.bool(forKey: "wheatRidge") {
+            return [try form("South store", "wheat-ridge", "2027-01-02", .general, 100_00), try form("North store", "wheat-ridge-north", "2027-01-02", .general, 100_00)]
+        }
+        // -stateCharges YES adds a delivery, a ride and store bags.
+        if UserDefaults.standard.bool(forKey: "stateCharges") {
+            var ride = ReceiptForm()
+            ride.merchant = "App ride"; ride.placeID = "fort-collins"; ride.date = TaxDate("2026-12-20"); ride.taxCents = 0
+            ride.items = [.init(name: "Trip", cents: 15_00, category: .ride)]
+            ride.feeCents = [FeeCheck.rideID: 36, FeeCheck.driverSupportID: 7]; ride.totalCents = 15_43
+            var bags = try form("Grocery store", "fort-collins", "2026-12-21", .groceries, 80_00)
+            bags.feeCents[FeeCheck.bagID] = 20; bags.totalCents = 80_00 + bags.taxAndFeeCents
+            return [try form("Online order", "fort-collins", "2026-12-19", .general, 45_00, delivered: true), ride, bags]
+        }
+        return try [form("Restaurant", "fort-collins", "2026-11-14", .preparedFood, 64_00),
+             form("Shoe store", "colorado-springs", "2026-11-28", .general, 120_00),
+             form("Online order", "wheat-ridge", "2026-12-04", .general, 45_00, delivered: true),
+             form("Furniture store", "denver", "2026-12-05", .general, 899_00, delivered: true)]
+    }
+
+    /// The tax and delivery amounts are the ones the rules expect, so nothing here is typed in by hand.
+    private static func form(_ name: String, _ place: String, _ date: String, _ category: ItemCategory, _ cents: Int, delivered: Bool = false) throws -> ReceiptForm {
+        var form = ReceiptForm()
+        form.merchant = name; form.placeID = place; form.date = TaxDate(date); form.isDelivery = delivered; form.taxCents = 0
+        form.items = [.init(name: name, cents: cents, category: category)]
+        let expected = try taxEngine.breakdown(of: form.receipt!)
+        form.taxCents = expected.expectedLowCents
+        for fee in expected.fees { form.feeCents[fee.id] = fee.expectedCents }
+        form.totalCents = cents + form.taxAndFeeCents
+        return form
+    }
+}
+#endif

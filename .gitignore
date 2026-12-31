@@ -1,0 +1,18 @@
+.DS_Store
+.build/
+build/
+*.xcodeproj/
+xcuserdata/
+*.xcuserstate
+
+# TaxWidget backups hold real receipts
+TaxWidget backup*.json
+
+# Kept on this Mac only
+On hold/
+Beta images/
+Logo proposal.png
+.claude/
+
+# A separate public repository
+TaxWidget-privacy/
