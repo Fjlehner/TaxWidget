@@ -24,15 +24,77 @@ Then open `TaxWidget.xcodeproj` and pick your own signing team.
 
 ## Build for Android
 
-Needs a Mac with Java 21, Gradle 9.9.4, the Swift 6.4.4 toolchain with its Android SDK, and Google's Android SDK with NDK 30.0.16248370. The script looks for them in fixed folders, so check the paths at the top of [`build.sh`](Android/build.sh) first.
+You need:
 
-(note for claude: include instructions for windows and linux users)
+- Java 21
+- [Gradle](https://gradle.org/releases/) 9.9.4
+- Swift 6.4.4 from [swift.org](https://www.swift.org/install/), with its [Android SDK](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html) of the same version
+- [Google's Android SDK](https://developer.android.com/tools/sdkmanager), with NDK 30.0.16248370
+
+The build makes an app for 64-bit ARM phones with Android 9 or later. It has only been tested on a Mac. The Linux and Windows steps follow the tools' own guides but **haven't been tested**, so please [open an issue](https://github.com/Fjlehner/TaxWidget/issues) if one is wrong.
+
+### Mac
+
+[`build.sh`](Android/build.sh) looks for the tools in fixed folders. If yours are somewhere else, set the variables listed at the top of the script. Xcode's own Swift can't build for Android, so install the one from swift.org too.
 
 ```bash
 cd Android && ./build.sh
 ```
 
-The app lands in `Android/app/build/outputs/apk/debug`.
+### Linux
+
+Use an Intel or AMD (x86_64) computer, because Google's Android build tools for Linux need one. These steps are for Ubuntu.
+
+1. Install Java and the basics:
+
+   ```bash
+   sudo apt install openjdk-21-jdk curl unzip git
+   ```
+
+2. Install [swiftly](https://www.swift.org/install/linux/), Swift's installer, and any packages it asks for. Then install Swift and its Android SDK:
+
+   ```bash
+   swiftly install --use 6.4.4
+   swift sdk install https://download.swift.org/swift-6.4.4-release/android-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_android.artifactbundle.tar.gz --checksum 02cbb6152920de71709c135d21e4b6797ee136825f834ed68396246f4a20f770
+   ```
+
+3. Download Google's [command-line tools](https://developer.android.com/studio#command-line-tools-only) and unzip them so that `sdkmanager` is at `~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager`. Then install the Android packages. It asks you to accept Google's licenses:
+
+   ```bash
+   ~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-37.1" "build-tools;36.0.0" "ndk;30.0.16248370"
+   ```
+
+4. Download [Gradle 9.9.4](https://gradle.org/releases/), unzip it and add its `bin` folder to your `PATH`.
+
+5. Build:
+
+   ```bash
+   cd Android && ./build.sh
+   ```
+
+### Windows
+
+The build script doesn't run on Windows itself, so use Windows' built-in Linux, called WSL. You need an Intel or AMD computer.
+
+1. In PowerShell, [install WSL](https://learn.microsoft.com/windows/wsl/install), then restart and open Ubuntu from the Start menu:
+
+   ```powershell
+   wsl --install
+   ```
+
+2. In the Ubuntu window, clone this repository into your Linux home folder, not under `/mnt/c`, which is much slower.
+
+3. Follow the Linux steps above in that window.
+
+4. To open the folder with the finished app in File Explorer, run this in the `Android` folder:
+
+   ```bash
+   (cd app/build/outputs/apk/debug && explorer.exe .)
+   ```
+
+### The finished app
+
+It's `Android/app/build/outputs/apk/debug/app-debug.apk`. To put it on a phone with USB debugging turned on, use `adb install -r` and that path.
 
 ## Test
 
