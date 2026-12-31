@@ -1,15 +1,18 @@
 # TaxWidget
 
-An iPhone app that reads Colorado receipts and shows which governments got the tax, what changed over the years, and who approved it.
+An app for iPhone and Android that reads Colorado receipts and shows which governments got the tax and who approved it. The iPhone version also shows what changed over the years.
 
-- `TaxEngine`: Swift package with the tax rules, the receipt reader and their tests
-- `TaxWidget`: the iPhone app, Home Screen widget and share extension
-- `Android`: an early Android test app that runs the same Swift engine
+- `TaxEngine`: Swift package that both apps share, with the tax rules, the receipt reader and their tests
+- `TaxWidget`: the iOS app, Home Screen widget and share extension
+- `Android`: the Android app, an early test version
 - [Spec](TaxWidget-spec.md): how it works, sources, and what isn't confirmed yet
-- [About the app](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/ABOUT.md)
-- [Privacy policy](https://github.com/Fjlehner/TaxWidget-privacy)
 
-## Build
+| | About the app | Privacy policy |
+|---|---|---|
+| **iOS** | [TaxWidget for iOS](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/ABOUT-iOS.md) | [iOS policy](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/README.md) |
+| **Android** | [TaxWidget for Android](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/ABOUT-Android.md) | [Android policy](https://github.com/Fjlehner/TaxWidget-privacy/blob/main/PRIVACY-Android.md) |
+
+## Build for iOS
 
 Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
@@ -18,6 +21,16 @@ cd TaxWidget && xcodegen generate
 ```
 
 Then open `TaxWidget.xcodeproj` and pick your own signing team.
+
+## Build for Android
+
+Needs a Mac with Java 21, Gradle 9.9.4, the Swift 6.4.4 toolchain with its Android SDK, and Google's Android SDK with NDK 30.0.16248370. The script looks for them in fixed folders, so check the paths at the top of [`build.sh`](Android/build.sh) first.
+
+```bash
+cd Android && ./build.sh
+```
+
+The app lands in `Android/app/build/outputs/apk/debug`.
 
 ## Test
 
@@ -41,6 +54,6 @@ You're welcome to improve this for Colorado or adapt it to your own state.
 
 ## License
 
-[MIT](LICENSE). The Android app also uses Google's ML Kit, which isn't open source and has [its own terms](https://developers.google.com/ml-kit/terms).
+[MIT](LICENSE). The Android app uses Google's ML Kit, which isn't open source and has [its own terms](https://developers.google.com/ml-kit/terms).
 
 TaxWidget is not a government app. Tax figures come from public sources and may contain mistakes.
