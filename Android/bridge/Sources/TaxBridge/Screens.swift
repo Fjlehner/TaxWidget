@@ -131,11 +131,12 @@ struct Screen {
                 .go("What each tax cost you", "taxes", ["period": period.id, "use": use]), .go("Month by month", "months", ["use": use]), .go("Thank your politicians", "thanks", ["use": use]),
             ]),
             Section("Receipts", receiptRows(period)),
-            Section([.go("Back up and restore", "backup"), .links([("Privacy policy", Self.policy)])]),
+            Section([.go("Back up and restore", "backup"), .links([("Troubleshooting", Self.pages + "TROUBLESHOOTING.md")]),
+                     .links([("Contact the developer", Self.pages + "PRIVACY-Android.md#contacting-the-developer")]), .links([("Privacy policy", Self.pages + "PRIVACY-Android.md")])]),
         ]
         return page
     }
-    static let policy = "https://github.com/Fjlehner/TaxWidget-privacy/blob/main/PRIVACY-Android.md"
+    static let pages = "https://github.com/Fjlehner/TaxWidget-privacy/blob/main/"
 
     // MARK: Month by month (MonthsView, PeriodView)
 

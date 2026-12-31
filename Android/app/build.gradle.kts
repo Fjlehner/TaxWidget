@@ -14,8 +14,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // Raise both for every release. Phones only install an update with a higher versionCode.
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
         ndk { abiFilters += "arm64-v8a" }
     }
     buildTypes {

@@ -173,8 +173,19 @@ struct HomeView: View {
         Button("Enter by hand", systemImage: "square.and.pencil") { pending = Pending(form: ReceiptForm(), doubts: []) }
     }
 
-    private var privacyLink: some View {
-        Link("Privacy policy", destination: URL(string: "https://github.com/Fjlehner/TaxWidget-privacy")!)
+    private static let pages = "https://github.com/Fjlehner/TaxWidget-privacy/blob/main/"
+
+    @ViewBuilder private var aboutLinks: some View {
+        Link("Troubleshooting", destination: URL(string: Self.pages + "TROUBLESHOOTING.md")!)
+        Link("Contact the developer", destination: URL(string: Self.pages + "PRIVACY-iOS.md#contacting-the-developer")!)
+        Link("Privacy policy", destination: URL(string: Self.pages + "PRIVACY-iOS.md")!)
+    }
+
+    /// Written the way TestFlight shows it, such as 0.1 (2). It can be copied into the feedback form.
+    private var version: some View {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return Text("TaxWidget version \(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))")
+            .font(.footnote).foregroundStyle(Color(.secondaryLabel)).textSelection(.enabled)
     }
 
     private var empty: some View {
@@ -187,7 +198,8 @@ struct HomeView: View {
                 addButtons
                 Button("See upcoming tax changes", systemImage: "calendar") { path = [.changes] }
                 Button("Restore a backup", systemImage: "arrow.counterclockwise") { path = [.backup] }
-                privacyLink.buttonStyle(.borderless).padding(.top, 8)
+                Group { aboutLinks }.buttonStyle(.borderless).padding(.top, 8)
+                version
             }
             .buttonStyle(.bordered)
         }
@@ -216,7 +228,9 @@ struct HomeView: View {
             }
             Section {
                 NavigationLink("Back up and restore", value: Route.backup)
-                privacyLink
+                aboutLinks
+            } footer: {
+                version
             }
         }
         // The last receipt of a month may have been deleted or given another date.
