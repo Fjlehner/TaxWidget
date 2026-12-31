@@ -51,7 +51,7 @@ extension TaxEngine {
                 }
             }
             guard receipt.printedTaxCents != 0 else { continue }
-            let start = rules.places.first { $0.id == receipt.placeID }?.coverageFrom ?? rules.coverageFrom
+            let start = place(receipt.placeID)?.coverageFrom ?? rules.coverageFrom
             guard let split = try? breakdown(of: receipt), split.verdict == .matches, split.unattributedCents == 0,
                   let c = try? compare(receipt, to: start) else {
                 result.unsortedCents += receipt.printedTaxCents
@@ -74,7 +74,7 @@ extension TaxEngine {
             }
         }
         for (key, cents) in older where cents != 0 {
-            let j = rules.jurisdictions.first { $0.id == key.id }
+            let j = jurisdiction(key.id)
             let isOld = j?.rates.contains { Self.covers($0.from, $0.to, key.date) } ?? false
             // Cents left over from rounding belong with a tax this government really charged.
             if cents < 0 || !isOld, let largest = result.added.indices.filter({ changed[key]?.contains(result.added[$0].id) ?? false }).max(by: { result.added[$0].cents < result.added[$1].cents }) {

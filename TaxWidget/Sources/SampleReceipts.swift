@@ -71,6 +71,12 @@ enum SampleReceipts {
             missed.merchant = "Older receipt"; missed.items[0].category = .general; missed.feeCents = [:]
             return [try form("Grocery store", "fort-collins", "2026-12-21", .groceries, 80_00), ammo, missed]
         }
+        // -software YES adds a subscription, which the state taxes from 2027.
+        if UserDefaults.standard.bool(forKey: "software") {
+            var app = try form("Online service", "fort-collins", "2026-12-05", .downloadedSoftware, 20_00)
+            (app.taxCents, app.totalCents) = (0, 20_00)
+            return [app]
+        }
         // -fuel YES adds gas and diesel, and one with no gallons yet.
         if UserDefaults.standard.bool(forKey: "fuel") {
             func fuel(_ category: ItemCategory, _ cents: Int, _ gallons: Int?, on date: String) -> ReceiptForm {
@@ -121,10 +127,16 @@ enum SampleReceipts {
             bags.feeCents[FeeCheck.bagID] = 20; bags.totalCents = 80_00 + bags.taxAndFeeCents
             return [try form("Online order", "fort-collins", "2026-12-19", .general, 45_00, delivered: true), ride, bags]
         }
+        // -business YES tags half of the usual receipts small business.
+        let isMixed = UserDefaults.standard.bool(forKey: "business")
         return try [form("Restaurant", "fort-collins", "2026-11-14", .preparedFood, 64_00),
              form("Shoe store", "colorado-springs", "2026-11-28", .general, 120_00),
              form("Online order", "wheat-ridge", "2026-12-04", .general, 45_00, delivered: true),
-             form("Furniture store", "denver", "2026-12-05", .general, 899_00, delivered: true)]
+             form("Furniture store", "denver", "2026-12-05", .general, 899_00, delivered: true)].enumerated().map { i, form in
+                 var form = form
+                 if isMixed && i >= 2 { form.isBusiness = true }
+                 return form
+             }
     }
 
     /// The tax and delivery amounts are the ones the rules expect, so nothing here is typed in by hand.

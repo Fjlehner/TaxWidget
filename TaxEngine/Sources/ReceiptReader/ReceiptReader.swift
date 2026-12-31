@@ -389,6 +389,8 @@ public struct ReceiptReader: Sendable {
         draft.typesAreSettled = ride || restaurant || draft.items.allSatisfy(\.category.isFuel) && fuel != nil
         for i in draft.items.indices where !draft.items[i].category.isFuel {
             draft.items[i].category = ride ? .ride : restaurant ? .preparedFood : Self.guessCategory(draft.items[i].name)
+            // Software in a box was already taxed before 2027, like other goods.
+            if draft.items[i].category == .general, (draft.taxCents ?? 0) == 0, Self.isSoftware(draft.items[i].name) { draft.items[i].category = .downloadedSoftware }
         }
         return score
     }
@@ -448,7 +450,9 @@ public struct ReceiptReader: Sendable {
             })
         }
         if draft.placeID == nil, draft.doubts.contains(.noPlace), groups.count > 1 {
+            // Hundreds of towns share the same rates, so this only looks at the cities covered by hand.
             let matches = places.filter { place in
+                guard place.isFromStateTables != true else { return false }
                 let known = rates(in: place.id)
                 return (place.localFees ?? []).isEmpty && [known[.groceries], known[.general]].allSatisfy { r in groups.contains { g in r.map { abs($0 - g.rate) <= 5 } ?? false } }
             }
@@ -575,18 +579,37 @@ public struct ReceiptReader: Sendable {
         return words.contains { foods.contains($0) } ? .groceries : .general
     }
 
+    /// Software, apps and online services such as a chatbot. Other subscriptions, such as news or video, may not count as software.
+    static func isSoftware(_ name: String) -> Bool {
+        let name = name.lowercased()
+        if name.contains(/\b(software|saas|antivirus|chatgpt|openai|claude|anthropic|copilot|github|microsoft 365|office 365|adobe|photoshop|creative cloud|quickbooks|turbotax|1password|dropbox|canva|zoom)\b/) { return true }
+        return name.contains(/\b(subscription|license)\b/)
+            && !name.contains(/\b(news\w*|times|post|magazine|journal|meals?|food|coffee|snacks?|wine|box|crate|gym|fitness|club|music|video|tv|stream\w*|movies?|books?|audio\w*|fishing|hunting|driver\w*|marriage|plates?)\b/)
+    }
+
     // MARK: - Place and store
 
     private func readPlace(_ rows: [Row], into draft: inout ReceiptDraft) {
-        let cities = places.filter { ($0.localFees ?? []).isEmpty && $0.partOf == nil }
+        // Names with a note in parentheses are areas, which no receipt prints.
+        let cities = places.filter { ($0.localFees ?? []).isEmpty && $0.partOf == nil && !$0.name.contains("(") }
         let lines = rows.flatMap { $0.boxes.map(\.text) }
         let address = /([A-Za-z][A-Za-z .]*?),?\s+CO\.?\s+\d{5}/
         let addressed = lines.compactMap { $0.firstMatch(of: address).map { String($0.1).trimmingCharacters(in: .whitespaces) } }
         // A street can share a city's name, so use the last one. "Boulder County" isn't Boulder.
-        func city(in text: String) -> Place? {
-            cities.compactMap { place in
-                text.range(of: "\\b\(place.name)\\b(?! County)", options: [.regularExpression, .caseInsensitive, .backwards]).map { (place, $0.upperBound) }
-            }.max { $0.1 < $1.1 }?.0
+        // Many towns are named after common words, such as Eagle and Golden, so those only count right before "CO".
+        func city(in text: String, isBeforeState: Bool) -> Place? {
+            let text = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            return cities.compactMap { place -> (Place, String.Index)? in
+                let name = place.name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                guard text.contains(name) else { return nil }
+                let escaped = NSRegularExpression.escapedPattern(for: name)
+                if place.isFromStateTables == true {
+                    if name == "center", !(isBeforeState && text == name) { return nil }
+                    let pattern = "\\b\(escaped)" + (isBeforeState ? "$" : "\\s*,?\\s+(co|colorado)\\b")
+                    return text.range(of: pattern, options: .regularExpression).map { (place, text.index($0.lowerBound, offsetBy: name.count)) }
+                }
+                return text.range(of: "\\b\(escaped)\\b(?! county)", options: [.regularExpression, .backwards]).map { (place, $0.upperBound) }
+            }.max { ($0.1, $0.0.name.count) < ($1.1, $1.0.name.count) }?.0
         }
 
         // These are also common names for streets and stores, so they have to be where a city would be.
@@ -594,9 +617,9 @@ public struct ReceiptReader: Sendable {
         func isWhereACityIs(_ name: String, in line: String) -> Bool {
             line.range(of: "\\b\(name)\\W*(co\\b|colorado\\b|#|\\d|$)", options: [.regularExpression, .caseInsensitive]) != nil
         }
-        func reliableCity(in text: String) -> Place? { city(in: text).flatMap { !commonNames.contains($0.id) || isWhereACityIs($0.name, in: text) ? $0 : nil } }
+        func reliableCity(in text: String, isBeforeState: Bool = false) -> Place? { city(in: text, isBeforeState: isBeforeState).flatMap { !commonNames.contains($0.id) || isWhereACityIs($0.name, in: text) ? $0 : nil } }
 
-        if let place = addressed.lazy.compactMap({ reliableCity(in: $0) }).first { draft.placeID = place.id }
+        if let place = addressed.lazy.compactMap({ reliableCity(in: $0, isBeforeState: true) }).first { draft.placeID = place.id }
         else if let other = addressed.first { draft.doubts.append(.unsupportedCity(other.capitalized)) }
         else if let place = lines.lazy.compactMap({ reliableCity(in: $0) }).first { draft.placeID = place.id }
         else { draft.doubts.append(.noPlace) }
@@ -645,8 +668,8 @@ public struct ReceiptReader: Sendable {
             let line = row.text.lowercased()
             for (date, numeric) in Self.dates(in: row.text) where date <= today {
                 var score = numeric ? 2 : 1
-                if ["order", "date", "purchase", "sale"].contains(where: line.contains) { score += 2 }
-                if ["return", "expire", "valid", "through", "by "].contains(where: line.contains) { score -= 3 }
+                if ["order", "date", "purchase", "sale", "paid", "invoice", "billed", "issued"].contains(where: line.contains) { score += 2 }
+                if ["return", "expire", "valid", "through", "by ", "renew", "next "].contains(where: line.contains) { score -= 3 }
                 if score > best?.score ?? -10 { best = (score, date) }
             }
         }
@@ -690,13 +713,17 @@ public struct ReceiptReader: Sendable {
         for m in text.matches(of: /\b(\d{1,2})[\/-](\d{1,2})[\/-](20\d{2})(?=\d{1,2}:\d{2})/) {
             if let d = make(m.3, Int(m.1), m.2) { found.append((d, true)) }
         }
-        for m in text.matches(of: /\b(\d{4})-(\d{2})-(\d{2})\b/) {
+        for m in text.matches(of: /\b(20\d{2})\s?[-\/.]\s?(\d{1,2})\s?[-\/.]\s?(\d{1,2})(?!\d)/) {
             if let d = make(m.1, Int(m.2), m.3) { found.append((d, true)) }
         }
-        for m in text.matches(of: /\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b/) {
+        for m in text.matches(of: /\b(\d{1,2})\.(\d{1,2})\.(20\d{2})\b/) {
+            if let d = make(m.3, Int(m.1), m.2) { found.append((d, true)) }
+        }
+        // Scans often lose the spaces: "December 5,2026" or "Dec5, 2026".
+        for m in text.matches(of: /(?i)\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[.,]?[\s\-\/]*(\d{1,2})(?:st|nd|rd|th)?[\s.,\-\/]*(20\d{2})(?!\d)/) {
             if let d = make(m.3, month(m.1), m.2) { found.append((d, false)) }
         }
-        for m in text.matches(of: /\b(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})\b/) {
+        for m in text.matches(of: /(?i)\b(\d{1,2})(?:st|nd|rd|th)?[\s\-\/.]*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[\s.,\-\/]*(20\d{2})(?!\d)/) {
             if let d = make(m.3, month(m.2), m.1) { found.append((d, false)) }
         }
         return found

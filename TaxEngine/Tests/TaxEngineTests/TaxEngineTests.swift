@@ -40,15 +40,20 @@ func sharedReceipt(_ c: Case) throws {
     #expect(Dictionary(uniqueKeysWithValues: r.fees.map { ($0.id, $0.status.rawValue) }) == c.expect.fees ?? [:])
 }
 
-@Test func sharesAlwaysAddUpToPrintedTax() throws {
+/// Checking every place takes a while, so tests that do it run in parts at the same time.
+let everyPlace = 0..<16
+func places(_ rules: TaxRules, part: Int) -> [Place] { rules.places.enumerated().filter { $0.offset % everyPlace.count == part }.map(\.element) }
+
+@Test(arguments: everyPlace) func sharesAlwaysAddUpToPrintedTax(_ part: Int) throws {
     let e = try engine()
-    for place in e.rules.places {
+    for place in places(e.rules, part: part) {
         for day in ["2026-01-01", "2026-12-31", "2027-01-01", "2027-07-01"] {
             for cents in stride(from: 1, through: 30_000, by: 37) {
                 let lines = [ReceiptLine(category: .general, cents: cents), .init(category: .groceries, cents: cents / 3)]
                 for printed in [0, cents / 12, cents / 5] {
                     let r = try e.breakdown(of: Receipt(date: date(day), placeID: place.id, lines: lines, printedTaxCents: printed))
-                    #expect(r.shares.reduce(0) { $0 + $1.cents } + r.unattributedCents == printed)
+                    // Recording hundreds of thousands of passes takes longer than the math.
+                    if r.shares.reduce(0, { $0 + $1.cents }) + r.unattributedCents != printed { Issue.record("\(place.id) \(day) \(cents) \(printed)") }
                 }
             }
         }
@@ -114,7 +119,7 @@ func sharedReceipt(_ c: Case) throws {
         _ = try e.breakdown(of: Receipt(date: date(d), placeID: place,
             lines: [.init(category: .general, cents: cents)], printedTaxCents: 0))
     }
-    #expect(throws: TaxError.unknownPlace("durango")) { try run("2026-12-27", "durango", 100) }
+    #expect(throws: TaxError.unknownPlace("cheyenne")) { try run("2026-12-27", "cheyenne", 100) }
     #expect(throws: TaxError.dateNotCovered(date("2007-12-31"))) { try run("2007-12-31", "denver", 100) }
     #expect(throws: TaxError.negativeCategoryTotal(.general)) { try run("2026-12-27", "denver", -100) }
     for bad in ["2026-02-29", "2026-13-01", "2026-1-1", "12/27/2026", "+026-01-01"] { #expect(TaxDate(bad) == nil) }

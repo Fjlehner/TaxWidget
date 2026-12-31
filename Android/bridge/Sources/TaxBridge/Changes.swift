@@ -129,6 +129,7 @@ extension Screen {
             top.append(.stack([.text("Your \(yours.count == 1 ? "receipt" : "\(yours.count) receipts") at the end-of-\(changes.year) rates", "faint"), .text("\(money(abs(more))) \(more > 0 ? "more" : "less") sales tax", "title2"),
                                .text("Compared with the end of \(changes.year - 1), for the same items at the same prices.", "faint")]))
         }
+        top.append(.go("Each tax and its exemptions", "localTaxes"))
         let isOn = settings["alerts"] == "yes"
         var page = Page(title: "Tax changes", sections: [
             Section(top), Section(footer: "A notification a week before and the day before, for this city and statewide changes.", [.toggle("Remind me before a change", "alerts", isOn: isOn, to: isOn ? "" : "yes", saves: true)]),
@@ -145,6 +146,20 @@ extension Screen {
         }
         page.sections.append(Section(isPlain: true, [.text("Changes known on \(rules.updated.short). More could be announced. This covers taxes on purchases, not income or property tax.", "note")]))
         return page
+    }
+
+    /// Who charges sales tax in the chosen city, how much, and what the state says each one leaves out (LocalTaxesView).
+    func localTaxes() -> Page? {
+        guard let changes = YearOfChanges(self, placeID: cityID) else { return nil }
+        // Next year's rates once the app looks ahead to them.
+        let place = changes.place, date = max(today, TaxDate("\(changes.year)-01-01")!), taxes = engine.taxes(in: place.id, on: date)
+        let used = Set(taxes.flatMap { $0.exemptions ?? [] }.map(\.letter))
+        return Page(title: "Taxes in \(place.name)", sections: [
+            Section("On \(date.short)", footer: place.areaNote, taxes.map { tax in
+                .stack([.pair(tax.name, tax.rateText), .text(tax.exemptionText, "faint")] + (tax.isUnconfirmed ? [.text("The rate isn't confirmed for this date.", "faint")] : []))
+            }),
+            Section("Exemption letters", footer: TaxRules.exemptionNote, (rules.exemptionLabels ?? []).filter { used.contains($0.letter) }.map { .text("\($0.letter) – \($0.label)") } + [.links([("Source", TaxRules.exemptionSource)])]),
+        ])
     }
 
     struct Reminders: Encodable {

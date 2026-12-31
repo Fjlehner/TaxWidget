@@ -25,6 +25,8 @@ struct ReceiptForm: Codable, Equatable {
     var isDelivery = false
     /// Everything paid, including any tip. Missing on receipts saved before this was added.
     var totalCents: Int?
+    /// True when tagged small business. Missing on personal receipts and on ones saved before this was added.
+    var isBusiness: Bool?
 
     init() {}
 
@@ -84,7 +86,24 @@ final class SavedReceipt {
     }
 }
 
+// MARK: - Personal and small business
+
+extension [ReceiptForm] {
+    /// One for each receipt, for working out which choices to offer.
+    var areBusiness: [Bool] { map { $0.isBusiness == true } }
+    func used(for use: ReceiptUse) -> [ReceiptForm] { use == .all ? self : filter { use.includes(isBusiness: $0.isBusiness == true) } }
+}
+
+extension [SavedReceipt] {
+    func used(for use: ReceiptUse) -> [SavedReceipt] { use == .all ? self : filter { use.includes(isBusiness: $0.form.isBusiness == true) } }
+}
+
 // MARK: - Display helpers
+
+extension ReceiptForm {
+    /// The city, the date, and the tag if it's small business.
+    var summary: String { [taxEngine.rules.place(placeID)?.name, date?.short, isBusiness == true ? ReceiptUse.business.title : nil].compactMap { $0 }.joined(separator: " · ") }
+}
 
 extension TaxDate {
     private static let calendar = Calendar(identifier: .gregorian)
@@ -95,27 +114,6 @@ extension TaxDate {
     }
     var asDate: Date { Self.calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))! }
     var short: String { asDate.formatted(date: .abbreviated, time: .omitted) }
-}
-
-extension ItemCategory {
-    var title: String {
-        switch self {
-        case .general: "General goods"
-        case .groceries: "Groceries"
-        case .preparedFood: "Restaurant food"
-        case .downloadedSoftware: "Downloaded software"
-        case .ride: "Ride"
-        case .ammunition: "Guns and ammunition"
-        case .vape: "Vapes and e-liquid"
-        case .nicotine: "Nicotine pouches and similar"
-        case .cigarettes: "Cigarettes"
-        case .tobacco: "Cigars and other tobacco"
-        case .retailMarijuana: "Recreational marijuana"
-        case .medicalMarijuana: "Medical marijuana"
-        case .gasoline: "Gasoline"
-        case .diesel: "Diesel"
-        }
-    }
 }
 
 extension TaxRules {

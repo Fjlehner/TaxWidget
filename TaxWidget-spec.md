@@ -6,7 +6,7 @@ Draft, December 27, 2026
 
 Scan a receipt and see which governments and districts got your tax money, what each one charged, and whether the amount was right. Over time, see your totals by jurisdiction and by type of tax.
 
-**Who it's for (assumed):** Colorado shoppers curious or annoyed about what they pay. Not business expense tracking.
+**Who it's for (assumed):** Colorado shoppers and small businesses curious or annoyed about what they pay. It isn't expense tracking or tax filing: a receipt can be tagged small business only to total its taxes separately.
 
 ## The central problem
 
@@ -33,8 +33,7 @@ Every figure is labeled **Printed** (read from the receipt) or **Calculated** (w
 | Change | Date | Detail | Source |
 |---|---|---|---|
 | Front Range Passenger Rail tax | **July 1, 2027** | New 0.333%. Moved from January 1; many websites still show the old date | [DOR rates][1], [DOR FAQ][2] |
-| Downloaded software | January 1, 2027 | State exemption repealed. Custom software and negotiated licenses stay exempt | [HB26-1223][3] |
-| Apps and online software (SaaS) | January 1, 2027 | Also taxable according to a CPA firm's reading; not confirmed with DOR | [WhippleWood][4] |
+| Software, including apps and software used online | January 1, 2027 | Taxed by the state and by local taxes the state collects, however it is delivered. Custom software and individually negotiated licenses stay exempt. Rules are still being written | [HB26-1223][3], [DOR guide, Oct 2026][4] |
 | New fire district taxes | January 1, 2027 | Eight, including West Metro 0.75%, Evergreen 0.89%, Adams County 1.00%, Estes Valley 0.50% | [DOR rates][1] |
 | Other new taxes | January 1, 2027 | Kiowa County 1.50%, Sugar City 2.00%, Yampa Valley transportation 0.50% | [DOR rates][1] |
 | Larimer County | January 1, 2027 | New rate 1.35% (DOR); up from 1.05% (secondary source) | [DOR rates][1], [rate tracker][5] |
@@ -149,6 +148,27 @@ Rates through 2019 come from the state's [History of Local Sales/Use Taxes][9] (
 
 **Known gap:** the rules treat all groceries alike. Whether candy and soft drinks were taxed differently in some years still needs checking.
 
+## Personal and small business (December 31, 2026)
+
+- **The tag.** Every receipt is personal or small business, set on the "Check the receipt" screen. It's stored as `isBusiness` only when true, so receipts and backups from before this count as personal, and either app opens the other's backups.
+- **The filter.** "Receipts: Both, Personal or Small business" is on the home page, Month by month, What each tax cost you, Thank your politicians and the home screen widget. In the app it stays hidden until a receipt is tagged small business, and each page starts with the choice made on the page before it.
+- **Images.** With Small business chosen, or on a tagged receipt, the images say "my small business" instead of "me", count "small business receipts", and add closing lines such as "I was only going to spend it on payroll."
+- `ReceiptUse.swift` in the engine holds the names, the filter, the image wording and the closing lines for both apps.
+- **iPhone widget settings are saved as text.** In the iOS 26.5 simulator, a choice declared as an `AppEnum` was saved but the widget got the default, so Edit Widget did nothing. It worked on 27.3. TestFlight build 0.1 (1) still has this for "Show".
+- **Not split:** the estimate of what a coming change would add, on Tax changes, still uses all receipts.
+
+## All of Colorado (December 31, 2026)
+
+- **What was added.** 423 places: every city, town and unincorporated county area in the state's rate tables that the app didn't have, plus the parts of a city or county that pay different taxes. That brings in 324 more taxes: counties, cities, and transit, health, fire, ambulance, housing, metropolitan and local improvement districts.
+- **Where it comes from.** The Department of Revenue's ten [Jurisdiction Codes & Rates](https://tax.colorado.gov/how-to-look-up-sales-use-tax-rates) tables (January 2022 to December 2026), its [changes for January 2027](https://tax.colorado.gov/sales-tax-rate-changes) and publication DR 1002. `TaxEngine/Tools/build_statewide.py` turns them into `statewide.json`, which `Statewide.swift` adds to the rules. It compares every place's total with the state's for each half-year and prints any that differ. The rows that differ are rounding in Louisville, Superior and Lone Tree, and one-off figures that look like slips in the state's tables, such as two fire districts swapped in Pitkin County. For those the app uses the rate from the half-years around them. Not confirmed: Monument's part in the transit district, which the state shows at 3% instead of 3.5% from July 2022 to June 2024.
+- **History.** These places start in 2022. The cities researched by hand still go back to 2008, and only they show who approved a local increase and why. Everywhere else says "Reason not confirmed".
+- **Exemption letters.** The state gives each government letters for what its sales tax leaves out. An item type with a letter is taxed or not by that list and date. "Each tax and its exemptions", on the Tax changes page, shows every tax in a place with its rate and letters. The state's own list never covers cities that collect their own tax, so those say "Contact for exemptions (W)" and their share of lettered goods counts as not confirmed.
+- **Item type names** are the Department of Revenue's. Saved receipts keep their types, because only the names shown changed.
+- **Trucks (H)** were taxed from January 1 to July 31, 2025.
+- **Corrected:** Adams County didn't tax retail marijuana in 2025 and 2026. The app had counted its 0.75% there.
+- **Scanning.** Many towns are named after common words, such as Eagle, Golden and Center, so the scanner takes a town only right before "CO" or "Colorado". Unincorporated communities that aren't in the tables have to be picked by county.
+- **Not included:** lodging taxes, city marijuana, tobacco and restaurant taxes outside the cities researched by hand, and shopping center charges the app didn't already have. The edges of some fire districts aren't confirmed (West Metro in Edgewater, Morrison and Golden; Hotchkiss in Crawford; Clifton), so both versions can be picked.
+
 ## Learned from the first real receipts
 
 - **Fees that look like taxes.** Centerra in Loveland adds a 1.25% public improvement fee and a 1% retail sales fee. They are not taxes, but they are taxed. The app shows them separately, and the city's own rate is lower there (1.75% instead of 3%).
@@ -223,6 +243,8 @@ Rates through 2019 come from the state's [History of Local Sales/Use Taxes][9] (
   - **Real phone (Dec 30, 2026).** The test app also works on a Pixel 8a running GrapheneOS (Android 17): same answers as the emulator, about 25 ms per receipt, about 260 ms when the city can't be read, 63 MB installed. 30 sample runs with strict memory checking (`memtagMode="sync"`, confirmed on) had no crashes. That phone has no Google Play services by default, so choose a scanner that works without them.
   - **Scanning and look (Dec 30, 2026).** The test app now scans with the camera, a photo or a PDF, lets you check the receipt, saves it and shows the result, styled like the iPhone app. Each state charge has its law, alleged purpose and votes. Text is read by Google's ML Kit with its model packed in. The app has no internet permission, so ML Kit can't send Google its usage statistics; the Android privacy policy can say so, as long as that permission stays out. Four made-up receipts read correctly in the emulator, and the three photos also on the Pixel 8a, in 0.5 to 1.3 seconds without Google Play services. Store names are often blank, because Apple's AI fills those in on the iPhone. The wording in `Android/bridge` copies the iPhone's `ReviewView`, `ResultView` and `HomeView`; change both. Not on Android yet: history, legislators and their votes, months, upcoming changes, thank-you images, backup, the guide, the widget, sharing from other apps. A paper ammunition receipt scanned on the Pixel had the right tax but the wrong item type; the shared reader now uses the printed tax to set the type, even without a readable date or price.
   - **Same features as iOS (Dec 30, 2026).** Every screen is described in Swift (`Android/bridge/Sources/TaxBridge`, one function per iPhone view) and drawn by one Kotlin renderer (`Elements.kt`), so wording and numbers are tested on a Mac with `swift test` in `Android/bridge`. When an iPhone screen changes, change its function there too. Reminders are phone alarms, the widget stores only totals, and backups use the iPhone's file format both ways. Not matched: Apple's on-device AI for item types, and the document-scanner camera.
+  - **Release build (Dec 30, 2026).** The permanent app ID is `com.flehnerz.cotaxwidget`, version 0.1 (1). `Android/build.sh assembleRelease` makes it: shrunk to 32 MB and unsigned, because the signing key isn't part of the project. Shrinking breaks Google's text reader unless `Android/app/keep.pro` protects it, and only a scan shows that, so scan a photo and a PDF with every release build. The everyday build is "TaxWidget Test" (`.enginetest`), which installs beside the real app with its own receipts. Backups move receipts between the two.
+  - **Software warning (Dec 31, 2026).** On both apps, a 2026 receipt with software shows what the state's sales tax would add from January 1, 2027, with the law, alleged purpose and votes. It counts only the state's 2.9%, and says local taxes may be added. A subscription with no tax on it is taken as software unless its name points elsewhere, such as news, meals or video. This is in Android 0.1.1 (2); the iPhone gets it in build 2.
 
 ## Hard parts
 
@@ -252,7 +274,7 @@ Step 1 comes first because it proves the hard part. Ten to twenty real Colorado 
 [1]: https://tax.colorado.gov/sales-tax-rate-changes
 [2]: https://tax.colorado.gov/FRPR-tax-date-FAQs
 [3]: https://leg.colorado.gov/bills/hb26-1223
-[4]: https://whipplewood.com/insights/colorado-will-tax-downloaded-and-remotely-accessed-computer-software-e/
+[4]: https://tax.colorado.gov/sites/default/files/2026-10/SUTT_Computer_Software_Oct_2026.pdf
 [5]: https://sales.tax/sales-tax-updates/january-1-2027-sales-tax-rate-changes/
 [6]: https://tax.colorado.gov/retail-delivery-fee-rates
 [7]: https://tax.colorado.gov/firearms-ammunition-excise-tax-general-information-leaflet

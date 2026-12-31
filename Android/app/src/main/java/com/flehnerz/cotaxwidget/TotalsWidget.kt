@@ -19,6 +19,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -33,12 +36,14 @@ import java.util.Locale
 class TotalsWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = ids.forEach { draw(context, manager, it) }
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = draw(context, manager, id)
-    override fun onDeleted(context: Context, ids: IntArray) { saved(context).edit().apply { ids.forEach { remove("period$it") } }.apply() }
+    override fun onDeleted(context: Context, ids: IntArray) { saved(context).edit().apply { ids.forEach { remove("period$it"); remove("use$it") } }.apply() }
 
     companion object {
         private fun saved(context: Context) = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
         fun period(context: Context, id: Int) = saved(context).getString("period$id", "all")!!
-        fun choose(context: Context, id: Int, period: String) { saved(context).edit().putString("period$id", period).apply(); draw(context, AppWidgetManager.getInstance(context), id) }
+        /** "all", "personal" or "business". */
+        fun use(context: Context, id: Int) = saved(context).getString("use$id", "all")!!
+        fun choose(context: Context, id: Int, period: String, use: String) { saved(context).edit().putString("period$id", period).putString("use$id", use).apply(); draw(context, AppWidgetManager.getInstance(context), id) }
 
         /** Called whenever a receipt changes. */
         fun save(context: Context, totals: JSONObject) { saved(context).edit().putString("totals", totals.toString()).apply(); refresh(context) }
@@ -50,7 +55,9 @@ class TotalsWidget : AppWidgetProvider() {
 
         private fun draw(context: Context, manager: AppWidgetManager, id: Int) {
             val today = LocalDate.now(); val period = period(context, id)
-            val totals = saved(context).getString("totals", null)?.let(::JSONObject)
+            val use = use(context, id)
+            val totals = saved(context).getString("totals", null)?.let(::JSONObject).let { if (use == "all") it else it?.optJSONObject("byUse")?.optJSONObject(use) }
+            val kind = when (use) { "personal" -> "personal "; "business" -> "small business "; else -> "" }
             val title = when (period) { "month" -> today.month.getDisplayName(TextStyle.FULL, Locale.US); "year" -> today.year.toString(); else -> null }
             val one = when (period) { "month" -> totals?.optJSONObject("periods")?.optJSONObject(today.toString().take(7)); "year" -> totals?.optJSONObject("periods")?.optJSONObject(today.year.toString()); else -> totals?.optJSONObject("all") }
             val views = RemoteViews(context.packageName, R.layout.widget)
@@ -59,7 +66,7 @@ class TotalsWidget : AppWidgetProvider() {
             val isWide = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 230
             views.show(R.id.rows, one != null && isWide)
             if (one == null) {
-                views.setTextViewText(R.id.empty_text, if (totals == null) "Open TaxWidget to load your total." else title?.let { "No receipts from $it yet." } ?: "Add a receipt to see your running total.")
+                views.setTextViewText(R.id.empty_text, if (totals == null) "Open TaxWidget to load your total." else title?.let { "No ${kind}receipts from $it yet." } ?: if (kind.isEmpty()) "Add a receipt to see your running total." else "No ${kind}receipts yet.")
             } else {
                 views.show(R.id.title, title != null); views.setTextViewText(R.id.title, title)
                 views.setTextViewText(R.id.label, struck(one)); views.setTextViewText(R.id.total, one.getString("total")); views.setTextViewText(R.id.receipts, one.getString("receipts"))
@@ -105,14 +112,18 @@ class WidgetSetup : ComponentActivity() {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         setResult(RESULT_CANCELED)
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
-        val chosen = TotalsWidget.period(this, id)
-        setContent { AppLook { Page("Tax total", { TextPill("Cancel") { finish() } }, {}) {
-            Card(AnnotatedString("Show"), AnnotatedString("The tax on your receipts, and who got it. To change this later, touch and hold the widget."), rows = listOf("all" to "All time", "month" to "This month", "year" to "This year").map { (period, name) ->
-                { Row(Modifier.fillMaxWidth().clickable {
-                    TotalsWidget.choose(this@WidgetSetup, id, period)
-                    setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)); finish()
-                }.semantics { selected = period == chosen }.padding(horizontal = 16.dp, vertical = 14.dp)) { Text(name, Modifier.weight(1f)); if (period == chosen) Glyph(R.drawable.ic_check_mark, look.accent, size = 22) } }
-            })
+        val period = mutableStateOf(TotalsWidget.period(this, id)); val use = mutableStateOf(TotalsWidget.use(this, id))
+        fun save() { TotalsWidget.choose(this, id, period.value, use.value); setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)); finish() }
+        setContent { AppLook { Page("Tax total", { TextPill("Cancel") { finish() } }, { TextPill("Done", true, true) { save() } }) {
+            Choices("Show", null, listOf("all" to "All time", "month" to "This month", "year" to "This year"), period)
+            Choices("Receipts", "The tax on your receipts, and who got it. To change this later, touch and hold the widget.", listOf("all" to "Both", "personal" to "Personal", "business" to "Small business"), use)
         } } }
     }
 }
+
+@Composable private fun Choices(title: String, footer: String?, choices: List<Pair<String, String>>, chosen: MutableState<String>) =
+    Card(AnnotatedString(title), footer?.let(::AnnotatedString), rows = choices.map { (id, name) ->
+        { Row(Modifier.fillMaxWidth().clickable { chosen.value = id }.semantics { selected = id == chosen.value }.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text(name, Modifier.weight(1f)); if (id == chosen.value) Glyph(R.drawable.ic_check_mark, look.accent, size = 22)
+        } }
+    })

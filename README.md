@@ -96,6 +96,8 @@ The build script doesn't run on Windows itself, so use Windows' built-in Linux, 
 
 It's `Android/app/build/outputs/apk/debug/app-debug.apk`. To put it on a phone with USB debugging turned on, use `adb install -r` and that path.
 
+This is "TaxWidget Test", which installs beside the real app and keeps its own receipts. `./build.sh assembleRelease` makes the smaller release version. It comes out unsigned, so sign it with your own key, and give your version its own app ID.
+
 ## Test
 
 ```bash

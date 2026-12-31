@@ -70,9 +70,9 @@ private func read(lines: [String]) throws -> ReceiptDraft {
 }
 
 @Test func doubtsAreReported() throws {
-    let d = try read(lines: ["Durango, CO 81301", "BOOK 10.00", "SUBTOTAL 12.00"])
+    let d = try read(lines: ["Nathrop, CO 81236", "BOOK 10.00", "SUBTOTAL 12.00"])
     #expect(d.placeID == nil)
-    #expect(d.doubts == [.itemsDoNotMatchSubtotal, .noTax, .unsupportedCity("Durango"), .noDate])
+    #expect(d.doubts == [.itemsDoNotMatchSubtotal, .noTax, .unsupportedCity("Nathrop"), .noDate])
     #expect(try read([]).doubts == [.noItems, .noTax, .noPlace, .noDate])
 }
 

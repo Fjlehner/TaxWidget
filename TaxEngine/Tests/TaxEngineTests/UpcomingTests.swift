@@ -16,9 +16,9 @@ private func general(_ place: String) throws -> [String: Int] {
 }
 
 /// The changes shown for a city add up to the difference in its sales tax.
-@Test func changesAddUpEverywhere() throws {
+@Test(arguments: everyPlace) func changesAddUpEverywhere(_ part: Int) throws {
     let engine = TaxEngine(rules: try .colorado())
-    for place in engine.rules.places {
+    for place in places(engine.rules, part: part) {
         let r = try engine.compare(Receipt(date: end, placeID: place.id, lines: [.init(category: .general, cents: 100_00)], printedTaxCents: 0), to: start)
         #expect(try general(place.id).values.reduce(0, +) == r.differenceCents, "\(place.id)")
     }

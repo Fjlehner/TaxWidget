@@ -11,7 +11,7 @@ private let sale = ["12/17/2026", "MUG 10.00", "SUBTOTAL 10.00", "TAX 0.90", "TO
 @Test(arguments: ["100 Main St, Aspen, CO 81611", "ASPEN CO 81611", "Aspen, Colorado", "MOUNTAIN MARKET ASPEN", "Aspen"])
 func aspenIsRecognized(_ line: String) throws { #expect(try read(["SHOP", line] + sale).placeID == "aspen") }
 
-@Test(arguments: [("100 Aspen Way Vail CO 81657", nil), ("100 Aspen St, Denver, CO 80202", "denver"), ("ASPEN GROVE CAFE", nil), ("Aspen Park, CO 80433", nil)] as [(String, String?)])
+@Test(arguments: [("100 Aspen Way Vail CO 81657", "vail"), ("100 Aspen St, Denver, CO 80202", "denver"), ("ASPEN GROVE CAFE", nil), ("Aspen Park, CO 80433", nil)] as [(String, String?)])
 func otherAspensAreNotTheCity(_ line: String, _ place: String?) throws { #expect(try read(["SHOP", line] + sale).placeID == place) }
 
 @Test func aStoreNamedAspenDoesNotHideItsCity() throws { #expect(try read(["ASPEN THREADS", "Fort Collins"] + sale).placeID == "fort-collins") }

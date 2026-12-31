@@ -28,17 +28,19 @@ extension ReceiptReader {
 
     private func applyingTypes(_ types: [Int: ItemCategory], to draft: ReceiptDraft) -> ReceiptDraft {
         let original = draft, open = Set(unsettledItems(draft))
+        // The model has no kind for software, so its "other" says nothing against it.
+        let types = types.filter { i, type in !(type == .general && draft.items.indices.contains(i) && draft.items[i].category == .downloadedSoftware) }
         // Boulder's and Aspen's own taxes cover parts and liquid without nicotine. The state's doesn't.
-        let types = draft.highestTaxPercent >= 50 ? types : types.filter { i, type in
+        let sorted = draft.highestTaxPercent >= 50 ? types : types.filter { i, type in
             ![.vape, .nicotine].contains(type) || !(draft.items.indices.contains(i) && Self.lacksNicotineTax(draft.items[i].name))
         }
         // Nearly everywhere, nicotine products and cigars have the same sales tax as other goods, so the printed tax can't argue against them.
         var draft = draft
-        for (i, type) in types where open.contains(i) && [.vape, .nicotine, .tobacco].contains(type) && draft.items[i].category == .general { draft.items[i].category = type }
+        for (i, type) in sorted where open.contains(i) && [.vape, .nicotine, .tobacco].contains(type) && draft.items[i].category == .general { draft.items[i].category = type }
         if let now = taxGap(draft), let before = taxGap(original), now.cents > before.cents { draft = original }
         else if draft.items != original.items { draft.doubts.append(.typesFromAI) }
         var new = draft
-        for (i, type) in types where open.contains(i) { new.items[i].category = type }
+        for (i, type) in sorted where open.contains(i) { new.items[i].category = type }
         // A receipt is nearly always from a grocery store or a restaurant, not both, so the larger group decides.
         let food = open.filter { [.groceries, .preparedFood].contains(new.items[$0].category) }
         let prepared = food.filter { new.items[$0].category == .preparedFood }.count
@@ -63,7 +65,7 @@ extension ReceiptReader {
         }
         // The printed tax has to fit the official rates for these types.
         if let gap = taxGap(new), !gap.fits {
-            guard !types.isEmpty else { return draft }
+            guard !sorted.isEmpty else { return draft }
             if let corrected = correctedByTax(new, open: open.sorted()) { new = corrected }
             // Some stores charge a slightly wrong tax. Then the types only need to come close, and closer than before.
             else if let old = taxGap(draft), old.fits || gap.cents >= old.cents || gap.cents * 20 > draft.taxCents ?? 0 { return draft }

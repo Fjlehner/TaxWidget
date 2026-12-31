@@ -104,6 +104,11 @@ struct DistrictPickers: View {
         .pickerStyle(.navigationLink)
     }}
 
+extension EnvironmentValues {
+    /// Whether the open receipt is tagged small business.
+    @Entry var isBusinessReceipt = false
+}
+
 /// How a change was decided, and how the chosen legislators voted.
 struct DecisionView: View {
     let decision: Decision
@@ -115,6 +120,7 @@ struct DecisionView: View {
     @AppStorage(MyLegislators.representativeKey) private var representative = ""
     @State private var isChoosing = false
     @State private var thanks: ThankYou?
+    @Environment(\.isBusinessReceipt) private var isBusiness
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -141,8 +147,8 @@ struct DecisionView: View {
                 }
             }
             if let image = ThankYou(people: MyLegislators.current(senator: senator, representative: representative), laws: [decision],
-                                                cents: paidCents, when: "extra on one receipt", what: thanksFor) {
-                Button("Make thank-you images", systemImage: "heart.text.square") { thanks = image }
+                                                cents: paidCents, when: ReceiptUse.oneReceipt(isBusiness: isBusiness), what: thanksFor) {
+                Button("Make thank-you images", systemImage: "heart.text.square") { thanks = tagged(image) }
                     .buttonStyle(.borderless).fontWeight(.semibold).padding(.top, 4)
             }
             thankGovernor
@@ -166,12 +172,19 @@ struct DecisionView: View {
         }
     }
 
+    /// Words the image for a small business when the receipt is tagged as one.
+    private func tagged(_ image: ThankYou) -> ThankYou {
+        var image = image
+        if isBusiness { image.use = .business }
+        return image
+    }
+
     private var signed: SignedLaw? { taxEngine.rules.signedLaws.first { $0.name == decision.name } }
 
     /// Offered whichever legislators are chosen, since the governor signed it for everyone.
     @ViewBuilder private var thankGovernor: some View {
-        if let signed, let image = ThankYou(signed: [signed], cents: paidCents, when: "extra on one receipt", what: thanksFor) {
-            Button("Thank \(signed.governor)", systemImage: "signature") { thanks = image }
+        if let signed, let image = ThankYou(signed: [signed], cents: paidCents, when: ReceiptUse.oneReceipt(isBusiness: isBusiness), what: thanksFor) {
+            Button("Thank \(signed.governor)", systemImage: "signature") { thanks = tagged(image) }
                 .buttonStyle(.borderless).fontWeight(.semibold).padding(.top, 4)
         }
     }

@@ -120,13 +120,18 @@ public struct TaxBreakdown: Sendable {
 
 public struct TaxEngine: Sendable {
     public let rules: TaxRules
-    private let jurisdictions: [String: Jurisdiction]
+    private let jurisdictions: [String: Jurisdiction], places: [String: Place]
     private static let scale = 100_000
 
     public init(rules: TaxRules) {
         self.rules = rules
         jurisdictions = Dictionary(uniqueKeysWithValues: rules.jurisdictions.map { ($0.id, $0) })
+        places = Dictionary(uniqueKeysWithValues: rules.places.map { ($0.id, $0) })
     }
+
+    /// Looking one up in the list is slow, and there are hundreds.
+    func place(_ id: String) -> Place? { places[id] }
+    func jurisdiction(_ id: String) -> Jurisdiction? { jurisdictions[id] }
 
     public func deliveryFee(on date: TaxDate) -> DeliveryFee? {
         rules.deliveryFees.first { Self.covers($0.from, $0.to, date) }
@@ -213,7 +218,7 @@ public struct TaxEngine: Sendable {
 
     /// Taxes already inside the prices on this receipt, with the price of the items they apply to.
     public func hiddenTaxes(in receipt: Receipt) -> [(tax: HiddenTax, priceCents: Int)] {
-        let here = rules.places.first { $0.id == receipt.placeID }?.jurisdictions ?? []
+        let here = places[receipt.placeID]?.jurisdictions ?? []
         return (rules.hiddenTaxes ?? []).filter { $0.jurisdiction.map(here.contains) ?? true }.compactMap { tax in
             let price = receipt.lines.reduce(0) { $0 + (tax.appliesTo.contains($1.category) ? $1.cents : 0) }
             return price > 0 && tax.rate(on: receipt.date) != nil ? (tax, price) : nil
@@ -232,8 +237,8 @@ public struct TaxEngine: Sendable {
 
     /// Taxes with their own name on this receipt, calculated from the rates on its date.
     public func namedTaxes(in receipt: Receipt) -> [NamedTax] {
-        guard let place = rules.places.first(where: { $0.id == receipt.placeID }) else { return [] }
-        return place.jurisdictions.compactMap { id in rules.jurisdictions.first { $0.id == id } }.flatMap { j in
+        guard let place = places[receipt.placeID] else { return [] }
+        return place.jurisdictions.compactMap { jurisdictions[$0] }.flatMap { j in
             ItemCategory.allCases.compactMap { category -> NamedTax? in
                 let price = receipt.lines.reduce(0) { $0 + ($1.category == category ? $1.cents : 0) }
                 guard price > 0, let periods = j.categories[category.rawValue], let now = periods.first(where: { Self.covers($0.from, $0.to, receipt.date) }),
@@ -245,7 +250,7 @@ public struct TaxEngine: Sendable {
     }
 
     func prepare(_ receipt: Receipt) throws -> Prepared {
-        guard let place = rules.places.first(where: { $0.id == receipt.placeID }) else {
+        guard let place = places[receipt.placeID] else {
             throw TaxError.unknownPlace(receipt.placeID)
         }
         guard receipt.date >= place.coverageFrom ?? rules.coverageFrom else { throw TaxError.dateNotCovered(receipt.date) }
@@ -311,12 +316,17 @@ public struct TaxEngine: Sendable {
         result.period = period
         for category in ItemCategory.allCases {
             guard let cents = totals[category], cents > 0, !category.isFuel else { continue }
+            let rules = j.categories[category.rawValue]
             let general = cents * period.ratePer100k
-            if category.isGeneralGoods, j.categories[category.rawValue] == nil {
+            if rules == nil, let letter = category.exemptionLetter, let letters = j.exemptions(on: date) {
+                if !letters.contains(letter) { result.known += general }
+                continue
+            }
+            if category.isGeneralGoods, rules == nil {
                 result.known += general
                 continue
             }
-            let rule = j.categories[category.rawValue]?.first { Self.covers($0.from, $0.to, date) }
+            let rule = rules?.first { Self.covers($0.from, $0.to, date) }
             switch rule?.treatment {
             case .exempt: break
             case .general:

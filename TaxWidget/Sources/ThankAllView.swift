@@ -6,6 +6,7 @@ struct ThankAllView: View {
     private enum Choice: Hashable { case legislators, member(String), governor(String) }
 
     let forms: [ReceiptForm]
+    @State var use = ReceiptUse.all
     @AppStorage(MyLegislators.senatorKey) private var senator = ""
     @AppStorage(MyLegislators.representativeKey) private var representative = ""
     /// Nil until something is picked: the person's own legislators if they backed a law, otherwise the latest governor.
@@ -21,7 +22,7 @@ struct ThankAllView: View {
         let chosen = choice(backers)
         let (names, laws) = gifts(chosen, backers)
         let shown = laws.filter { !left.contains($0.id) }
-        let paid = forms.compactMap(\.receipt).map(taxEngine.paidByLaw).map { p in shown.reduce(0) { $0 + (p[$1.id] ?? 0) } }.filter { $0 > 0 }
+        let paid = forms.used(for: use).compactMap(\.receipt).map(taxEngine.paidByLaw).map { p in shown.reduce(0) { $0 + (p[$1.id] ?? 0) } }.filter { $0 > 0 }
         let isGovernor = if case .governor = chosen { true } else { false }
         List {
             Section {
@@ -31,6 +32,7 @@ struct ThankAllView: View {
                     ForEach(rules.governors, id: \.self) { Text($0).tag(Choice.governor($0)) }
                 }
                 .pickerStyle(.navigationLink)
+                UsePicker(forms: forms, use: $use)
             } footer: {
                 if !mine.isEmpty, backers.isEmpty {
                     Text(marking: "\(mine.map(\.title).formatted(.list(type: .and))) didn't vote for or sponsor any of the state tax and fee laws in this app, so no thanks needed there.")
@@ -38,11 +40,12 @@ struct ThankAllView: View {
             }
             Section {
                 if shown.isEmpty { Text("Turn on at least one law below.").foregroundStyle(.secondary) } else {
-                    ShareableCards(title: "Thank-you images", note: (isGovernor ? "" : "The images name your legislators, which hints at where you live. ") + "They never show stores, dates or items.") { line in
-                        ThankAllCard.set(names: names, gifts: shown.map(\.gift), isGovernor: isGovernor, cents: showsPaid ? paid.reduce(0, +) : 0, receipts: paid.count, signOff: line)
+                    ShareableCards(title: "Thank-you images", lines: use.signOffs, note: (isGovernor ? "" : "The images name your legislators, which hints at where you live. ") + "They never show stores, dates or items.") { line in
+                        ThankAllCard.set(names: names, gifts: shown.map(\.gift), isGovernor: isGovernor, cents: showsPaid ? paid.reduce(0, +) : 0, receipts: paid.count, use: use, signOff: line)
                     }
                     .frame(maxWidth: .infinity)
                     .id(chosen)
+                    .id(use)
                 }
             }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
@@ -93,6 +96,7 @@ struct ThankAllCard: View {
     let gifts: [Gift]
     let isGovernor: Bool
     let cents: Int, receipts: Int
+    let use: ReceiptUse
     let signOff: String
 
     /// 0 is the thank-you itself. The rest list the laws.
@@ -102,8 +106,8 @@ struct ThankAllCard: View {
     private let gold = Color.thanksGold
 
     /// The whole set. Each picture carries the names, so it still makes sense when shared alone.
-    static func set(names: [String], gifts: [Gift], isGovernor: Bool, cents: Int, receipts: Int, signOff: String) -> [ThankAllCard] {
-        (0...gifts.pages(ofAtMost: lawsPerPage).count).map { ThankAllCard(names: names, gifts: gifts, isGovernor: isGovernor, cents: cents, receipts: receipts, signOff: signOff, page: $0) }
+    static func set(names: [String], gifts: [Gift], isGovernor: Bool, cents: Int, receipts: Int, use: ReceiptUse, signOff: String) -> [ThankAllCard] {
+        (0...gifts.pages(ofAtMost: lawsPerPage).count).map { ThankAllCard(names: names, gifts: gifts, isGovernor: isGovernor, cents: cents, receipts: receipts, use: use, signOff: signOff, page: $0) }
     }
 
     var body: some View {
@@ -113,9 +117,9 @@ struct ThankAllCard: View {
                 ThanksHeader(names: names)
                 Spacer(minLength: 8)
                 if cents > 0 {
-                    Text("for so generously helping me part with").font(.system(size: 17))
+                    Text("for so generously helping \(use.payer) part with").font(.system(size: 17))
                     Text(cents.dollars).font(.system(size: 60, weight: .heavy)).foregroundStyle(gold).minimumScaleFactor(0.5).lineLimit(1)
-                    Text("so far, on \(receipts) \(receipts == 1 ? "receipt" : "receipts")").font(.system(size: 17, weight: .semibold)).padding(.bottom, 8)
+                    Text("so far, on \(use.receipts(receipts))").font(.system(size: 17, weight: .semibold)).padding(.bottom, 8)
                 }
                 Text("\(cents > 0 ? "and for" : "for") the gift of \(gifts.count == 1 ? "a tax law" : "\(gifts.count) tax laws").").font(.system(size: 17))
                 Spacer(minLength: 8)

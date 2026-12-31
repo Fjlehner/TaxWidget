@@ -38,13 +38,15 @@ func newCityGroceries(_ place: String, _ cents: Int) throws { #expect(try tax(pl
 @Test func newCityMarijuana() throws {
     // 15% state, the county, RTD and SCFD, and the city's regular and added rates.
     #expect(try tax("aurora", "2026-12-20", .retailMarijuana).expectedLowCents == 25_100 && tax("aurora", "2019-12-20", .retailMarijuana).expectedLowCents == 24_100)
-    #expect(try tax("thornton", "2026-12-20", .retailMarijuana).expectedLowCents == 25_600 && tax("thornton", "2026-12-20", .medicalMarijuana).expectedLowCents == 13_500)
+    // The state lists Adams County as not taxing it in 2025 and 2026.
+    #expect(try tax("thornton", "2024-12-20", .retailMarijuana).expectedLowCents == 25_600 && tax("thornton", "2027-02-01", .retailMarijuana).expectedLowCents == 25_600)
+    #expect(try tax("thornton", "2026-12-20", .retailMarijuana).expectedLowCents == 24_850 && tax("thornton", "2026-12-20", .medicalMarijuana).expectedLowCents == 13_500)
 }
 
 /// Senate Bill 26-172 lists the rail district's cities.
 @Test func onlyTheDistrictsCitiesPayTheRailTax() throws {
     let rules = try TaxRules.colorado()
-    let paying = Set(rules.places.filter { $0.jurisdictions.contains("frpr") && $0.partOf == nil && $0.localFees == nil }.map(\.id))
+    let paying = Set(rules.places.filter { $0.jurisdictions.contains("frpr") && $0.isFromStateTables != true && $0.partOf == nil && $0.localFees == nil }.map(\.id))
     #expect(paying == ["denver", "lakewood", "wheat-ridge", "colorado-springs", "fort-collins", "loveland", "boulder", "longmont", "arvada", "centennial", "pueblo", "westminster"])
 }
 

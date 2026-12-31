@@ -157,7 +157,9 @@ func everyChangeHasAReason(_ place: String, _ start: String) throws {
     for category in ItemCategory.allCases {
         for cents in [1, 33, 1_999, 100_000] {
             let r = try e.compare(buy("2027-12-31", place, cents, tax: 0, category), to: date(start))
-            for change in r.changes { #expect(change.reason != nil, "\(place) \(category) \(change.id)") }
+            // The state's lists of exemptions don't say who decided a change to them.
+            let lists = Set(e.rules.jurisdictions.flatMap { j in (j.exemptions ?? []).map { "\(j.id) \($0.from)" } })
+            for change in r.changes where !lists.contains("\(change.id) \(change.effectiveOn)") { #expect(change.reason != nil, "\(place) \(category) \(change.id)") }
             #expect(r.changes.reduce(0) { $0 + $1.cents } == r.differenceCents)
         }
     }

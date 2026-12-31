@@ -22,6 +22,8 @@ struct YearOfChanges {
         list = (try? taxEngine.changes(in: placeID, after: TaxDate("\(year - 1)-12-31")!, through: TaxDate("\(year)-12-31")!)) ?? []
     }
 
+    /// Next year's rates once the app looks ahead to them.
+    var firstDay: TaxDate { max(today, TaxDate("\(year)-01-01")!) }
     var dates: [TaxDate] { Set(list.map(\.from)).sorted() }
     var nextDate: TaxDate? { dates.first { $0 > today } }
     func on(_ date: TaxDate) -> [UpcomingChange] { list.filter { $0.from == date } }
@@ -143,9 +145,10 @@ struct ChangesView: View {
         List {
             if let changes = YearOfChanges(placeID: cityID) {
                 Section {
-                    Picker("City", selection: Binding { cityID } set: { chosen = $0 }) { ForEach(YearOfChanges.cities, id: \.id) { Text(marking: $0.name).tag($0.id) } }
+                    ChoiceButton(title: "City", selection: Binding { cityID } set: { if let id = $0 { chosen = id } }, groups: [.init(choices: YearOfChanges.cities.map { ($0.id, $0.name) })])
                     salesTax(changes)
                     yours(changes)
+                    NavigationLink("Each tax and its exemptions") { LocalTaxesView(place: changes.place, date: changes.firstDay) }
                 }
                 Section {
                     Toggle("Remind me before a change", isOn: Binding { alerts } set: { $0 ? turnOn() : turnOff() })

@@ -7,7 +7,7 @@ import VisionKit
 import WidgetKit
 
 /// Where the home screen's links lead.
-enum Route: Hashable { case receipt(SavedReceipt), months, period(Period), taxes(Period), changes, thanks, backup }
+enum Route: Hashable { case receipt(SavedReceipt), months(ReceiptUse), period(Period, ReceiptUse), taxes(Period, ReceiptUse), changes, thanks(ReceiptUse), backup }
 
 struct HomeView: View {
     /// A receipt being reviewed before it is saved.
@@ -22,6 +22,7 @@ struct HomeView: View {
     @Query(sort: \SavedReceipt.addedAt, order: .reverse) private var receipts: [SavedReceipt]
     @State private var path: [Route] = []
     @State private var period = Period.all
+    @State private var use = ReceiptUse.all
     @AppStorage(YearOfChanges.cityKey) private var city = ""
     @State private var pending: Pending?
     @State private var showCamera = false
@@ -44,10 +45,10 @@ struct HomeView: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .receipt(let saved): ResultView(saved: saved)
-                case .months: MonthsView(receipts: receipts)
-                case .period(let period): PeriodView(receipts: receipts, period: period)
-                case .taxes(let period): TaxesView(forms: receipts.map(\.form), period: period)
-                case .thanks: ThankAllView(forms: receipts.map(\.form))
+                case .months(let use): MonthsView(receipts: receipts, use: use)
+                case .period(let period, let use): PeriodView(receipts: receipts, period: period, use: use)
+                case .taxes(let period, let use): TaxesView(forms: receipts.map(\.form), period: period, use: use)
+                case .thanks(let use): ThankAllView(forms: receipts.map(\.form), use: use)
                 case .changes: ChangesView(forms: receipts.map(\.form))
                 case .backup: BackupView()
                 }
@@ -78,7 +79,7 @@ struct HomeView: View {
                 let saved = SavedReceipt(form: form)
                 context.insert(saved)
                 path = [.receipt(saved)]
-                period = .all
+                (period, use) = (.all, .all)
                 do { try context.save() } catch { notSaved = true }
             }
         }
@@ -193,17 +194,18 @@ struct HomeView: View {
     }
 
     private var list: some View {
-        let forms = receipts.map(\.form), shown = receipts.during(period)
+        let all = receipts.map(\.form), forms = all.used(for: use), shown = receipts.used(for: use).during(period)
         return List {
             if let changes = YearOfChanges(placeID: cityID), !changes.list.isEmpty {
                 Section { NavigationLink(value: Route.changes) { NextChangeRow(changes: changes) } }
             }
             Section {
                 PeriodPicker(forms: forms, period: $period)
-                TotalsView(total: RunningTotal(shown.map(\.form)), period: period)
-                NavigationLink("What each tax cost you", value: Route.taxes(period))
-                NavigationLink("Month by month", value: Route.months)
-                NavigationLink("Thank your politicians", value: Route.thanks)
+                UsePicker(forms: all, use: $use)
+                TotalsView(total: RunningTotal(shown.map(\.form)), period: period, use: use)
+                NavigationLink("What each tax cost you", value: Route.taxes(period, use))
+                NavigationLink("Month by month", value: Route.months(use))
+                NavigationLink("Thank your politicians", value: Route.thanks(use))
             }
             Section("Receipts") {
                 ForEach(shown) { ReceiptRow(saved: $0) }
@@ -218,6 +220,7 @@ struct HomeView: View {
             }
         }
         // The last receipt of a month may have been deleted or given another date.
+        .onChange(of: all.areBusiness) { _, new in use = use.ifOffered(new) }
         .onChange(of: forms) { _, new in if !new.contains(where: { period.contains($0.date) }) { period = .all } }
     }
 
@@ -236,7 +239,7 @@ struct ReceiptRow: View {
         return HStack {
             VStack(alignment: .leading) {
                 Text(form.merchant.isEmpty ? "Receipt" : form.merchant)
-                Text(marking: [taxEngine.rules.place(form.placeID)?.name, form.date?.short].compactMap { $0 }.joined(separator: " · "))
+                Text(marking: form.summary)
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
@@ -255,10 +258,11 @@ struct ReceiptRow: View {
 struct TotalsView: View {
     let total: RunningTotal
     var period = Period.all
+    var use = ReceiptUse.all
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(marking: "\(total.label) on \(total.receiptCount) \(total.receiptCount == 1 ? "receipt" : "receipts")\(period == .all ? "" : " in \(period.title)")")
+            Text(marking: "\(total.label) on \(use.receipts(total.receiptCount))\(period == .all ? "" : " in \(period.title)")")
                 .font(.subheadline).foregroundStyle(.secondary)
             Text(total.totalCents.dollars).font(.largeTitle.bold()).monospacedDigit()
         }

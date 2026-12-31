@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -175,13 +177,23 @@ private fun style(name: String?): TextStyle = when (name) {
         Text(e.marked("text"))
         Text(options.firstOrNull { it.getString("id") == chosen }?.marked("name") ?: marked(null), Modifier.weight(1f), look.accent, textAlign = TextAlign.End)
     }
-    if (isOpen) Dialog({ isOpen = false }) {
-        Surface(shape = RoundedCornerShape(26.dp), color = look.card, contentColor = look.text) {
+    if (isOpen) Options(options, chosen, { isOpen = false }) { isOpen = false; if (it != chosen) act.set(e, it) }
+}
+
+/** A list to choose from. A long one can be searched. */
+@Composable fun Options(options: List<JSONObject>, chosen: String?, close: () -> Unit, pick: (String) -> Unit) = Dialog(close) {
+    var search by remember { mutableStateOf("") }
+    fun plain(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+    val shown = if (search.isBlank()) options else options.filter { plain(it.marked("name").toString()).contains(plain(search.trim()), ignoreCase = true) }
+    Surface(shape = RoundedCornerShape(26.dp), color = look.card, contentColor = look.text) {
+        Column {
+            if (options.size > 12) BasicTextField(search, { search = it }, Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 6.dp).background(look.box, CircleShape).padding(horizontal = 16.dp, vertical = 10.dp).semantics { contentDescription = "Search" },
+                textStyle = body.copy(color = look.text), singleLine = true, cursorBrush = SolidColor(look.accent), decorationBox = { field -> if (search.isEmpty()) Text("Search", color = look.faint); field() })
             LazyColumn(Modifier.heightIn(max = 520.dp), rememberLazyListState((options.indexOfFirst { it.getString("id") == chosen } - 2).coerceAtLeast(0))) {
-                items(options.size) { i ->
-                    val o = options[i]; val group = o.text("group"); val isChosen = o.getString("id") == chosen
-                    if (group != null && group != options.getOrNull(i - 1)?.text("group")) Text(group, Modifier.padding(start = 20.dp, top = 14.dp).semantics { heading() }, look.faint, style = note)
-                    Row(Modifier.fillMaxWidth().clickable { isOpen = false; if (!isChosen) act.set(e, o.getString("id")) }.semantics { selected = isChosen }.padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
+                items(shown.size) { i ->
+                    val o = shown[i]; val group = o.text("group"); val isChosen = o.getString("id") == chosen
+                    if (group != null && group != shown.getOrNull(i - 1)?.text("group")) Text(group, Modifier.padding(start = 20.dp, top = 14.dp).semantics { heading() }, look.faint, style = note)
+                    Row(Modifier.fillMaxWidth().clickable { pick(o.getString("id")) }.semantics { selected = isChosen }.padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
                         Text(o.marked("name"), Modifier.weight(1f))
                         if (isChosen) Glyph(R.drawable.ic_check_mark, look.accent, size = 20)
                     }

@@ -5,6 +5,7 @@ import TaxEngine
 struct ShareTaxesView: View {
     let report: TaxReport
     let period: Period
+    let use: ReceiptUse
     /// Taxes switched on or off by hand. The rest follow the default: the most expensive few.
     @State private var chosen: [String: Bool] = [:]
     @Environment(\.dismiss) private var dismiss
@@ -17,8 +18,8 @@ struct ShareTaxesView: View {
         NavigationStack {
             List {
                 Section {
-                    ShareableCards(title: "What taxes cost me", lines: [], note: "The names of cities and counties hint at where you live or shop. The images never show stores, dates or items.") { _ in
-                        TaxesCard.set(report: report, named: named, period: period)
+                    ShareableCards(title: "What taxes cost \(use.payer)", lines: [], note: "The names of cities and counties hint at where you live or shop. The images never show stores, dates or items.") { _ in
+                        TaxesCard.set(report: report, named: named, period: period, use: use)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -46,6 +47,7 @@ struct TaxesCard: View {
     let report: TaxReport
     let named: [PaidByTax.Line]
     let period: Period
+    let use: ReceiptUse
     /// 0 is the total, which adds up by itself. The rest name the taxes added since the start year.
     let page: Int
 
@@ -62,8 +64,8 @@ struct TaxesCard: View {
         }
     }
 
-    static func set(report: TaxReport, named: [PaidByTax.Line], period: Period) -> [TaxesCard] {
-        (0...named.pages(ofAtMost: taxesPerPage).count).map { TaxesCard(report: report, named: named, period: period, page: $0) }
+    static func set(report: TaxReport, named: [PaidByTax.Line], period: Period, use: ReceiptUse) -> [TaxesCard] {
+        (0...named.pages(ofAtMost: taxesPerPage).count).map { TaxesCard(report: report, named: named, period: period, use: use, page: $0) }
     }
 
     var body: some View {
@@ -79,15 +81,15 @@ struct TaxesCard: View {
     }
 
     @ViewBuilder private var total: some View {
-        let count = report.total.receiptCount, paid = report.paid
+        let paid = report.paid
         let centers = paid.centers.reduce(0) { $0 + $1.cents }, older = paid.older.reduce(0) { $0 + $1.cents }
         HStack(alignment: .top) {
-            Text("What Colorado taxes cost me").font(.system(size: 29, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+            Text("What Colorado taxes cost \(use.payer)").font(.system(size: 29, weight: .bold)).fixedSize(horizontal: false, vertical: true)
             Spacer()
             CardLogo()
         }
         Text(report.total.totalCents.dollars).font(.system(size: 60, weight: .heavy)).foregroundStyle(gold).minimumScaleFactor(0.5).lineLimit(1).padding(.top, 6)
-        Text("on \(count) \(count == 1 ? "receipt" : "receipts")\(span)").font(.system(size: 17, weight: .semibold))
+        Text("on \(use.receipts(report.total.receiptCount))\(span)").font(.system(size: 17, weight: .semibold))
         Spacer(minLength: 8)
         VStack(alignment: .leading, spacing: 10) {
             if paid.addedCents != 0 { row("Taxes added since \(TaxReport.start)", paid.addedCents, isBold: true) }
@@ -102,7 +104,7 @@ struct TaxesCard: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Colorado taxes added since \(TaxReport.start)").font(.system(size: 22, weight: .bold)).fixedSize(horizontal: false, vertical: true)
-                Text("What they cost me\(span)").font(.system(size: 15))
+                Text("What they cost \(use.payer)\(span)").font(.system(size: 15))
             }
             Spacer()
             CardLogo()

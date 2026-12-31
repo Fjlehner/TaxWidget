@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "ReceiptReader", targets: ["ReceiptReader"]),
     ],
     targets: [
-        .target(name: "TaxEngine", resources: [.copy("Resources/colorado.json")]),
+        .target(name: "TaxEngine", resources: [.copy("Resources/colorado.json"), .copy("Resources/statewide.json")]),
         .target(name: "ReceiptReader", dependencies: ["TaxEngine"]),
         .testTarget(name: "ReceiptReaderTests", dependencies: ["ReceiptReader"]),
         .testTarget(name: "TaxEngineTests", dependencies: ["TaxEngine"],

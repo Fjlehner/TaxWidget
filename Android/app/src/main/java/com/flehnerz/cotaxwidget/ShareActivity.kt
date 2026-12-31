@@ -17,7 +17,7 @@ object Shared {
 
     fun copy(context: Context, uri: Uri): File {
         // Only another app's file, never one of this app's own.
-        if (uri.scheme != "content" || uri.authority.orEmpty().substringAfterLast('@').startsWith(context.packageName)) throw java.io.IOException("Not a shared file")
+        if (uri.scheme != "content" || context.packageManager.resolveContentProvider(uri.authority.orEmpty().substringAfterLast('@'), 0)?.packageName == context.packageName) throw java.io.IOException("Not a shared file")
         val isPdf = context.contentResolver.getType(uri) == "application/pdf"
         val file = File(File(context.cacheDir, "scans").apply { mkdirs() }, "shared-${System.currentTimeMillis()}.${if (isPdf) "pdf" else "image"}")
         try {

@@ -50,9 +50,25 @@ struct PeriodPicker: View {
     }
 }
 
+/// Picks personal receipts, small business ones or both. It only shows once a receipt is tagged small business.
+struct UsePicker: View {
+    /// Every receipt, not only the ones now shown.
+    let forms: [ReceiptForm]
+    @Binding var use: ReceiptUse
+
+    var body: some View {
+        let choices = ReceiptUse.choices(forms.areBusiness)
+        if !choices.isEmpty {
+            Picker("Receipts", selection: $use) { ForEach(choices, id: \.self) { Text($0 == .all ? "Both" : $0.title).tag($0) } }
+                .pickerStyle(.menu)
+        }
+    }
+}
+
 /// Tax paid in each month of a year.
 struct MonthsView: View {
     let receipts: [SavedReceipt]
+    @State var use: ReceiptUse
     @State private var chosenYear: Int?
     @State private var touched: Date?
 
@@ -62,18 +78,19 @@ struct MonthsView: View {
     }
 
     var body: some View {
-        let forms = receipts.map(\.form), years = Period.years(forms)
+        let all = receipts.map(\.form), forms = all.used(for: use), years = Period.years(forms)
         let year = chosenYear.flatMap { years.contains($0) ? $0 : nil } ?? years.first ?? TaxDate(.now).year
         let months = (1...12).map { m in Month(number: m, start: Period.firstDay(year, m), total: RunningTotal(forms.filter { Period.month(year, m).contains($0.date) })) }
         let paid = months.filter { $0.total.receiptCount > 0 }, undated = forms.filter { $0.date == nil }.count
         List {
             Section {
+                UsePicker(forms: all, use: $use)
                 if years.count > 1 {
                     Picker("Year", selection: Binding { year } set: { chosenYear = $0; touched = nil }) { ForEach(years, id: \.self) { Text(String($0)).tag($0) } }
                 }
                 let total = RunningTotal(forms.filter { $0.date?.year == year })
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(marking: "\(total.label) in \(String(year))").font(.subheadline).foregroundStyle(.secondary)
+                    Text(marking: "\(total.label)\(use.onReceipts) in \(String(year))").font(.subheadline).foregroundStyle(.secondary)
                     Text(total.totalCents.dollars).font(.largeTitle.bold()).monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
@@ -83,11 +100,11 @@ struct MonthsView: View {
             }
             Section("Months") {
                 ForEach(paid.reversed()) { month in
-                    NavigationLink(value: Route.period(.month(year, month.number))) {
+                    NavigationLink(value: Route.period(.month(year, month.number), use)) {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(month.start.formatted(.dateTime.month(.wide)))
-                                Text("\(month.total.receiptCount) \(month.total.receiptCount == 1 ? "receipt" : "receipts")").font(.subheadline).foregroundStyle(.secondary)
+                                Text(use.receipts(month.total.receiptCount)).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(month.total.totalCents.dollars).monospacedDigit()
@@ -97,6 +114,7 @@ struct MonthsView: View {
             }
         }
         .navigationTitle("Month by month").navigationBarTitleDisplayMode(.inline)
+        .onChange(of: all.areBusiness) { _, new in use = use.ifOffered(new) }
     }
 
     /// One bar a month. Only the touched bar, or else the highest, is labeled. The list below has every amount.
@@ -124,13 +142,14 @@ struct MonthsView: View {
 struct PeriodView: View {
     let receipts: [SavedReceipt]
     let period: Period
+    let use: ReceiptUse
 
     var body: some View {
-        let shown = receipts.during(period)
+        let shown = receipts.used(for: use).during(period)
         List {
             Section {
-                TotalsView(total: RunningTotal(shown.map(\.form)), period: period)
-                NavigationLink("What each tax cost you", value: Route.taxes(period))
+                TotalsView(total: RunningTotal(shown.map(\.form)), period: period, use: use)
+                NavigationLink("What each tax cost you", value: Route.taxes(period, use))
             }
             Section("Receipts") { ForEach(shown) { ReceiptRow(saved: $0) } }
         }

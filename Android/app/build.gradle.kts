@@ -9,14 +9,31 @@ android {
     buildToolsVersion = "36.0.0"
     ndkVersion = "30.0.16248370"
     defaultConfig {
-        // Not the real app's ID: this only tries out the engine.
-        applicationId = "com.flehnerz.cotaxwidget.enginetest"
+        // Permanent: with another ID, phones would treat it as a different app.
+        applicationId = "com.flehnerz.cotaxwidget"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.1"
+        // Raise both for every release. Phones only install an update with a higher versionCode.
+        versionCode = 2
+        versionName = "0.1.1"
         ndk { abiFilters += "arm64-v8a" }
     }
+    buildTypes {
+        // For trying changes. It installs beside the real app and keeps its own receipts.
+        debug {
+            applicationIdSuffix = ".enginetest"
+            manifestPlaceholders += mapOf("appName" to "TaxWidget Test", "shareName" to "Read tax receipt (test)")
+        }
+        // Comes out unsigned, because the signing key isn't part of the project.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro")
+            manifestPlaceholders += mapOf("appName" to "TaxWidget", "shareName" to "Read tax receipt")
+        }
+    }
+    // Leaves out a list of libraries that only Google can read.
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
     // Compressed, because the file is downloaded directly rather than through a store.
     packaging { jniLibs.useLegacyPackaging = true }
     // The same rules file the iPhone app uses, not a copy.

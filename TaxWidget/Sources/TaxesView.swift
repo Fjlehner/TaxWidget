@@ -39,17 +39,19 @@ extension Int {
 struct TaxesView: View {
     let forms: [ReceiptForm]
     @State var period: Period
+    @State var use: ReceiptUse
     @State private var isSharing = false
 
     var body: some View {
-        let shown = forms.filter { period == .all || period.contains($0.date) }
+        let used = forms.used(for: use), shown = used.filter { period == .all || period.contains($0.date) }
         let report = TaxReport(shown), total = report.total, paid = report.paid, unsorted = report.unsorted, unsortedCount = report.unsortedCount
         let start = TaxReport.start
         List {
             Section {
-                PeriodPicker(forms: forms, period: $period)
+                PeriodPicker(forms: used, period: $period)
+                UsePicker(forms: forms, use: $use)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(marking: "\(total.label)\(period == .all ? "" : " in \(period.title)")").font(.subheadline).foregroundStyle(.secondary)
+                    Text(marking: "\(total.label)\(use.onReceipts)\(period == .all ? "" : " in \(period.title)")").font(.subheadline).foregroundStyle(.secondary)
                     Text(total.totalCents.dollars).font(.largeTitle.bold()).monospacedDigit()
                     if paid.addedCents > 0 { Text("\(report.addedText) of it comes from taxes added since \(start).") }
                 }
@@ -66,15 +68,15 @@ struct TaxesView: View {
                     ForEach(paid.centers) { line in row(Text(marking: line.officialName ?? line.id), line.cents) }
                 } header: { Text("Shopping center charges") } footer: { Text("Added by the shopping center, not by a tax law in this app.") }
             }
-            // Records for some shopping centers begin later, so their rates are kept apart.
+            // Records for some places begin later, so their rates are kept apart.
             ForEach(Set(paid.older.compactMap(\.from)).sorted(), id: \.self) { from in
                 Section {
                     ForEach(paid.older.filter { $0.from == from }) { line in row(Text(line.charger ?? line.id), line.cents) }
                 } header: {
-                    Text(from > taxEngine.rules.coverageFrom ? "Rates at shopping centers" : "Older rates")
+                    Text(from > taxEngine.rules.coverageFrom ? "Rates before \(from.short)" : "Older rates")
                 } footer: {
                     Text(from > taxEngine.rules.coverageFrom
-                         ? "The app's records for this shopping center begin \(from.short), so any earlier increases are included here."
+                         ? "The app's records for these cities or shopping centers begin \(from.short), so any earlier increases are included here."
                          : "What the tax rates already in place at the start of \(start), when the app's records begin, still cost you.")
                 }
             }
@@ -86,9 +88,10 @@ struct TaxesView: View {
                 }
             }
         }
-        .sheet(isPresented: $isSharing) { ShareTaxesView(report: report, period: period) }
+        .sheet(isPresented: $isSharing) { ShareTaxesView(report: report, period: period, use: use) }
         .navigationTitle("What each tax cost you").navigationBarTitleDisplayMode(.inline)
-        .onChange(of: forms) { _, new in if !new.contains(where: { period.contains($0.date) }) { period = .all } }
+        .onChange(of: forms.areBusiness) { _, new in use = use.ifOffered(new) }
+        .onChange(of: used) { _, new in if !new.contains(where: { period.contains($0.date) }) { period = .all } }
     }
 
     private func row(_ name: Text, _ cents: Int) -> some View {

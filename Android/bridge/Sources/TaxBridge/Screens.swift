@@ -20,6 +20,7 @@ struct Screen {
         case "taxes": taxes()
         case "shareTaxes": shareTaxes()
         case "changes": changes()
+        case "localTaxes": localTaxes()
         case "legislators": legislators()
         case "record": record()
         case "thanks": thankAll()
@@ -75,17 +76,31 @@ struct Screen {
         return Share(name: Marked(s.name), color: color, cents: s.cents, amount: money(s.cents))
     }
 
+    // MARK: Personal and small business (UsePicker)
+
+    /// The chosen receipts, or all once the last one of that kind is gone.
+    var chosenUse: ReceiptUse { (params["use"].flatMap(ReceiptUse.init) ?? .all).ifOffered(forms.map { $0.isBusiness == true }) }
+    /// The receipts that reports and images cover.
+    var chosenForms: [Form] { let use = chosenUse; return forms.filter { use.includes(isBusiness: $0.isBusiness == true) } }
+
+    /// Only shows once a receipt is tagged small business.
+    func usePicker() -> [Element] {
+        let choices = ReceiptUse.choices(forms.map { $0.isBusiness == true })
+        return choices.isEmpty ? [] : [.pick("Receipts", "use", chosenUse.rawValue, choices.map { .init(id: $0.rawValue, name: Marked($0 == .all ? "Both" : $0.title)) })]
+    }
+
     private func totals(_ shown: [Form], _ period: Period) -> [Element] {
         let t = total(shown)
-        return [.stack([.text("\(t.label) on \(count(t.receipts, "receipt"))\(period == .all ? "" : " in \(period.title)")", "faint"), .text(money(t.cents), "big")])] + Element.split(shares(t))
+        return [.stack([.text("\(t.label) on \(chosenUse.receipts(t.receipts))\(period == .all ? "" : " in \(period.title)")", "faint"), .text(money(t.cents), "big")])] + Element.split(shares(t))
     }
 
     // MARK: Home (HomeView)
 
-    func placeAndDate(_ form: Form) -> String { [rules.place(form.placeID)?.name, form.date?.short].compactMap { $0 }.joined(separator: " · ") }
+    func placeAndDate(_ form: Form) -> String { [rules.place(form.placeID)?.name, form.date?.short, form.isBusiness == true ? ReceiptUse.business.title : nil].compactMap { $0 }.joined(separator: " · ") }
 
     private func receiptRows(_ period: Period) -> [Element] {
-        forms.enumerated().filter { period.contains($1.date) }.map { i, form in
+        let use = chosenUse
+        return forms.enumerated().filter { period.contains($1.date) && use.includes(isBusiness: $1.isBusiness == true) }.map { i, form in
             let verdict = form.receipt.flatMap { try? engine.breakdown(of: $0) }?.verdict
             var row = Element.go(form.merchant.isEmpty ? "Receipt" : form.merchant, "receipt", ["index": String(i)], detail: placeAndDate(form), value: money(bridge.paid(form)))
             if form.taxIsEstimated == true { row.style = "estimated" }
@@ -97,23 +112,23 @@ struct Screen {
     /// The chosen period, or all time once its last receipt is gone.
     private var chosenPeriod: Period {
         let p = Period(params["period"])
-        return forms.contains { p.contains($0.date) } ? p : .all
+        return chosenForms.contains { p.contains($0.date) } ? p : .all
     }
 
     private func periodPicker(_ chosen: Period) -> Element {
-        let months = Set(forms.compactMap(\.date).map { $0.year * 12 + $0.month - 1 }).sorted(by: >).map { Period.month($0 / 12, $0 % 12 + 1) }
+        let months = Set(chosenForms.compactMap(\.date).map { $0.year * 12 + $0.month - 1 }).sorted(by: >).map { Period.month($0 / 12, $0 % 12 + 1) }
         return .pick("Show", "period", chosen.id, [.init(id: "all", name: Marked("All time"))] + months.map { .init(id: $0.id, name: Marked($0.title), group: "Months") }
             + years.map { .init(id: String($0), name: Marked(String($0)), group: "Years") })
     }
-    private var years: [Int] { Set(forms.compactMap { $0.date?.year }).sorted(by: >) }
+    private var years: [Int] { Set(chosenForms.compactMap { $0.date?.year }).sorted(by: >) }
 
     private func home() -> Page {
-        let period = chosenPeriod
+        let period = chosenPeriod, use = chosenUse.rawValue
         var page = Page(title: "TaxWidget")
         if let changes = YearOfChanges(self, placeID: cityID), !changes.list.isEmpty { page.sections.append(Section([nextChange(changes)])) }
         page.sections += [
-            Section([periodPicker(period)] + totals(forms.filter { period.contains($0.date) }, period) + [
-                .go("What each tax cost you", "taxes", ["period": period.id]), .go("Month by month", "months"), .go("Thank your politicians", "thanks"),
+            Section([periodPicker(period)] + usePicker() + totals(chosenForms.filter { period.contains($0.date) }, period) + [
+                .go("What each tax cost you", "taxes", ["period": period.id, "use": use]), .go("Month by month", "months", ["use": use]), .go("Thank your politicians", "thanks", ["use": use]),
             ]),
             Section("Receipts", receiptRows(period)),
             Section([.go("Back up and restore", "backup"), .links([("Privacy policy", Self.policy)])]),
@@ -125,23 +140,24 @@ struct Screen {
     // MARK: Month by month (MonthsView, PeriodView)
 
     private func months() -> Page {
+        let use = chosenUse, forms = chosenForms
         let year = params["year"].flatMap { Int($0) }.flatMap { years.contains($0) ? $0 : nil } ?? years.first ?? today.year
         let months = (1...12).map { m in (number: m, total: total(forms.filter { Period.month(year, m).contains($0.date) })) }
         let all = total(forms.filter { $0.date?.year == year }), undated = forms.filter { $0.date == nil }.count
-        var top: [Element] = years.count > 1 ? [.pick("Year", "year", String(year), years.map { .init(id: String($0), name: Marked(String($0))) })] : []
-        top.append(.stack([.text("\(all.label) in \(year)", "faint"), .text(money(all.cents), "big")]))
+        var top: [Element] = usePicker() + (years.count > 1 ? [.pick("Year", "year", String(year), years.map { .init(id: String($0), name: Marked(String($0))) })] : [])
+        top.append(.stack([.text("\(all.label)\(use.onReceipts) in \(year)", "faint"), .text(money(all.cents), "big")]))
         top.append(.chart(months.map { .init(name: monthNames[$0.number - 1], letter: String(monthNames[$0.number - 1].prefix(1)), cents: $0.total.cents, amount: money($0.total.cents)) }))
         return Page(title: "Month by month", sections: [
             Section(footer: "By the date on each receipt." + (undated > 0 ? " \(undated == 1 ? "1 receipt has" : "\(undated) receipts have") no date, so \(undated == 1 ? "it's" : "they're") only in the all-time total." : ""), top),
             Section("Months", months.reversed().filter { $0.total.receipts > 0 }.map { m in
-                .go(monthNames[m.number - 1], "period", ["period": Period.month(year, m.number).id], detail: count(m.total.receipts, "receipt"), value: money(m.total.cents))
+                .go(monthNames[m.number - 1], "period", ["period": Period.month(year, m.number).id, "use": use.rawValue], detail: use.receipts(m.total.receipts), value: money(m.total.cents))
             }),
         ])
     }
 
     private func period() -> Page {
         let p = Period(params["period"])
-        return Page(title: p.title, sections: [Section(totals(forms.filter { p.contains($0.date) }, p) + [.go("What each tax cost you", "taxes", ["period": p.id])]), Section("Receipts", receiptRows(p))])
+        return Page(title: p.title, sections: [Section(totals(chosenForms.filter { p.contains($0.date) }, p) + [.go("What each tax cost you", "taxes", ["period": p.id, "use": chosenUse.rawValue])]), Section("Receipts", receiptRows(p))])
     }
 
     // MARK: What each tax cost you (TaxReport, TaxesView, ShareTaxesView)
@@ -167,10 +183,10 @@ struct Screen {
     private func dollars(_ cents: Int) -> String { (cents < 0 ? "−" : "") + money(abs(cents)) }
 
     private func taxes() -> Page {
-        let period = chosenPeriod, r = report(forms.filter { period.contains($0.date) }), paid = r.paid
-        var top: [Element] = [.text("\(r.total.label)\(period == .all ? "" : " in \(period.title)")", "faint"), .text(money(r.total.cents), "big")]
+        let period = chosenPeriod, use = chosenUse, r = report(chosenForms.filter { period.contains($0.date) }), paid = r.paid
+        var top: [Element] = [.text("\(r.total.label)\(use.onReceipts)\(period == .all ? "" : " in \(period.title)")", "faint"), .text(money(r.total.cents), "big")]
         if paid.addedCents > 0 { top.append(.text("\(r.addedText) of it comes from taxes added since \(start).")) }
-        var page = Page(title: "What each tax cost you", sections: [Section([periodPicker(period), .stack(top)] + (r.total.cents > 0 ? [.button("Share as images", icon: "share", route: "shareTaxes", ["period": period.id])] : []))])
+        var page = Page(title: "What each tax cost you", sections: [Section([periodPicker(period)] + usePicker() + [.stack(top)] + (r.total.cents > 0 ? [.button("Share as images", icon: "share", route: "shareTaxes", ["period": period.id, "use": use.rawValue])] : []))])
         if !paid.added.isEmpty {
             page.sections.append(Section("Added since \(start)", footer: "The most expensive first. Sales tax amounts are calculated from the rates on each receipt's date.", paid.added.map { line in
                 .stack([.pair(title(line), dollars(line.cents), style: "headline")] + (line.cents < 0 ? [.text("This change lowered your tax.", "faint")] : [])
@@ -180,11 +196,11 @@ struct Screen {
         if !paid.centers.isEmpty {
             page.sections.append(Section("Shopping center charges", footer: "Added by the shopping center, not by a tax law in this app.", paid.centers.map { .pair($0.officialName ?? $0.id, money($0.cents)) }))
         }
-        // Records for some shopping centers begin later, so their rates are kept apart.
+        // Records for some places begin later, so their rates are kept apart.
         for from in Set(paid.older.compactMap(\.from)).sorted() {
             let isLate = from > rules.coverageFrom
-            page.sections.append(Section(isLate ? "Rates at shopping centers" : "Older rates",
-                                         footer: isLate ? "The app's records for this shopping center begin \(from.short), so any earlier increases are included here."
+            page.sections.append(Section(isLate ? "Rates before \(from.short)" : "Older rates",
+                                         footer: isLate ? "The app's records for these cities or shopping centers begin \(from.short), so any earlier increases are included here."
                                              : "What the tax rates already in place at the start of \(start), when the app's records begin, still cost you.",
                                          paid.older.filter { $0.from == from }.map { .pair($0.charger ?? $0.id, money($0.cents)) }))
         }
@@ -195,10 +211,10 @@ struct Screen {
     }
 
     private func shareTaxes() -> Page {
-        let period = chosenPeriod, r = report(forms.filter { period.contains($0.date) }), added = r.paid.added
+        let period = chosenPeriod, use = chosenUse, r = report(chosenForms.filter { period.contains($0.date) }), added = r.paid.added
         let usual = Set(added.prefix(6).map(\.id)), flipped = Set((params["flipped"] ?? "").parts)
         func isNamed(_ id: String) -> Bool { usual.contains(id) != flipped.contains(id) }
-        let cards = taxCards(r, named: added.filter { isNamed($0.id) }, period: period)
+        let cards = taxCards(r, named: added.filter { isNamed($0.id) }, period: period, use: use)
         var page = Page(title: "Share the report", sections: [Section(isPlain: true, [.cards(cards)] + note("The names of cities and counties hint at where you live or shop. The images never show stores, dates or items.", cards))])
         if !added.isEmpty {
             page.sections.append(Section("Named on the images", footer: "Anything you turn off is counted under other changes, so the images still add up.", added.map { line in
@@ -208,7 +224,7 @@ struct Screen {
         return page
     }
 
-    private func taxCards(_ r: Report, named: [PaidByTax.Line], period: Period) -> [Card] {
+    private func taxCards(_ r: Report, named: [PaidByTax.Line], period: Period, use: ReceiptUse) -> [Card] {
         let span = switch period { case .all: ""; case .year: " in one year"; case .month: " in one month" }
         let pages = named.pages(ofAtMost: 3), source = Card.Part.text("Sales tax amounts are calculated from published rates.", 11, color: "soft", lines: 1)
         let centers = r.paid.centers.reduce(0) { $0 + $1.cents }, older = r.paid.older.reduce(0) { $0 + $1.cents }
@@ -217,8 +233,8 @@ struct Screen {
         if centers != 0 { rows.append(.row("Shopping center charges", dollars(centers), gap: 10)) }
         if older != 0 { rows.append(.row("Older sales tax rates", dollars(older), gap: 10)) }
         if r.unsorted != 0 { rows.append(.row("Not broken down", dollars(r.unsorted), gap: 10)) }
-        let first = Card(top: [.text("What Colorado taxes cost me", 29, bold: true)],
-                         parts: [.text(money(r.total.cents), 60, bold: true, color: "gold", lines: 1, gap: 6), .text("on \(count(r.total.receipts, "receipt"))\(span)", bold: true), .space] + rows + [.space, source, .rule],
+        let first = Card(top: [.text("What Colorado taxes cost \(use.payer)", 29, bold: true)],
+                         parts: [.text(money(r.total.cents), 60, bold: true, color: "gold", lines: 1, gap: 6), .text("on \(use.receipts(r.total.receipts))\(span)", bold: true), .space] + rows + [.space, source, .rule],
                          page: pages.isEmpty ? nil : "1 of \(pages.count + 1)")
         let others = r.paid.addedCents - named.reduce(0) { $0 + $1.cents }, hidden = r.paid.added.count - named.count
         return [first] + pages.enumerated().map { i, lines in
@@ -226,7 +242,7 @@ struct Screen {
                 Card.Part.row(title(line), dollars(line.cents), detail: line.law.flatMap { rules.decision(for: $0.reason) }.map(decided), bold: true, gap: n == 0 ? 0 : 12)
             }
             if i == pages.count - 1, hidden > 0 { rows.append(.row("\(hidden) other \(hidden == 1 ? "change" : "changes") since \(start)", dollars(others), gap: 12)) }
-            return Card(top: [.text("Colorado taxes added since \(start)", 22, bold: true), .text("What they cost me\(span)", 15, gap: 2)], parts: [.space] + rows + [.space, source, .rule], page: "\(i + 2) of \(pages.count + 1)")
+            return Card(top: [.text("Colorado taxes added since \(start)", 22, bold: true), .text("What they cost \(use.payer)\(span)", 15, gap: 2)], parts: [.space] + rows + [.space, source, .rule], page: "\(i + 2) of \(pages.count + 1)")
         }
     }
 
@@ -256,16 +272,25 @@ struct Screen {
         var all: One?
         /// By "2026" and "2026-12". Only this month and year onward, since the widget never looks back.
         var periods: [String: One] = [:]
+        /// The same for "personal" and "business" receipts alone.
+        var byUse: [String: WidgetTotals]?
     }
 
     func widget() -> WidgetTotals {
+        var result = widget(.all)
+        result.byUse = [ReceiptUse.personal.rawValue: widget(.personal), ReceiptUse.business.rawValue: widget(.business)]
+        return result
+    }
+
+    private func widget(_ use: ReceiptUse) -> WidgetTotals {
+        let forms = forms.filter { use.includes(isBusiness: $0.isBusiness == true) }
         func one(_ forms: [Form]) -> WidgetTotals.One? {
             let t = total(forms), shown = t.shares.count > 4 ? 3 : 4, rest = t.shares.dropFirst(shown).reduce(0) { $0 + $1.cents }
             guard t.receipts > 0 else { return nil }
             var rows = t.shares.prefix(shown).map(share)
             if rest != 0 { rows.append(Share(name: Marked("Others"), color: "gray", cents: rest, amount: money(rest))) }
             if t.feeCents != 0 { rows.append(Share(name: Marked("Fees"), color: "yellow", cents: t.feeCents, amount: money(t.feeCents))) }
-            return .init(label: Marked(t.label), total: money(t.cents), receipts: count(t.receipts, "receipt"), shares: shares(t), rows: rows)
+            return .init(label: Marked(t.label), total: money(t.cents), receipts: use.receipts(t.receipts), shares: shares(t), rows: rows)
         }
         var result = WidgetTotals(all: one(forms))
         let dates = forms.compactMap(\.date)

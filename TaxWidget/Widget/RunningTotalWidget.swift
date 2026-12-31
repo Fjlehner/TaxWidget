@@ -4,25 +4,43 @@ import TaxEngine
 import WidgetKit
 
 /// Chosen by touching and holding the widget, then Edit Widget.
-enum WidgetPeriod: String, AppEnum {
-    case all, month, year
+/// Saved as text: on iOS 26.5 a choice declared as an AppEnum is saved, but the widget is handed the default instead.
+enum WidgetPeriod: String, CaseIterable {
+    case all = "All time", month = "This month", year = "This year"
 
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Period"
-    static let caseDisplayRepresentations: [WidgetPeriod: DisplayRepresentation] = [.all: "All time", .month: "This month", .year: "This year"]
+    /// Versions before this one saved the short names.
+    init(saved: String?) {
+        self = switch saved { case "month": .month; case "year": .year; default: saved.flatMap(Self.init(rawValue:)) ?? .all }
+    }
+
+    struct Options: DynamicOptionsProvider {
+        func results() async throws -> [String] { WidgetPeriod.allCases.map(\.rawValue) }
+        func defaultResult() async -> String? { WidgetPeriod.all.rawValue }
+    }
+}
+
+enum WidgetReceipts {
+    static func use(_ saved: String?) -> ReceiptUse { [.personal, .business].first { $0.title == saved } ?? .all }
+
+    struct Options: DynamicOptionsProvider {
+        func results() async throws -> [String] { ["Both", ReceiptUse.personal.title, ReceiptUse.business.title] }
+        func defaultResult() async -> String? { "Both" }
+    }
 }
 
 struct TotalIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Tax total"
     static let description = IntentDescription("Choose which receipts the total covers.")
     // A widget added before there was a choice keeps showing the all-time total.
-    @Parameter(title: "Show", default: .all) var period: WidgetPeriod
+    @Parameter(title: "Show", optionsProvider: WidgetPeriod.Options()) var period: String?
+    @Parameter(title: "Receipts", optionsProvider: WidgetReceipts.Options()) var receipts: String?
 }
 
 @main
 struct RunningTotalWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "RunningTotal", intent: TotalIntent.self, provider: Provider()) { entry in
-            RunningTotalView(total: entry.total, title: entry.title).containerBackground(.background, for: .widget)
+            RunningTotalView(total: entry.total, title: entry.title, use: entry.use).containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Tax total")
         .description("The tax on your receipts this month, this year or in all, and who got it.")
@@ -36,9 +54,12 @@ struct Entry: TimelineEntry {
     let total: RunningTotal?
     /// Such as "December". Nil for all time.
     let title: String?
+    let use: ReceiptUse
 
-    init(_ totals: WidgetTotals?, _ period: WidgetPeriod, at date: Date) {
+    init(_ saved: WidgetTotals?, _ period: WidgetPeriod, _ use: ReceiptUse = .all, at date: Date) {
         self.date = date
+        self.use = use
+        let totals = saved?.only(use)
         let keys = WidgetTotals.keys(date)
         switch period {
         case .all: (total, title) = (totals?.all, nil)
@@ -59,24 +80,26 @@ struct Provider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry(WidgetTotals(all: Self.sample), .all, at: .now) }
 
     func snapshot(for intent: TotalIntent, in context: Context) async -> Entry {
-        let saved = RunningTotalStore.load()
+        let saved = RunningTotalStore.load(), period = WidgetPeriod(saved: intent.period), use = WidgetReceipts.use(intent.receipts)
         let isEmpty = (saved?.all.receiptCount ?? 0) == 0
-        return context.isPreview && isEmpty ? placeholder(in: context) : Entry(saved, intent.period, at: .now)
+        return context.isPreview && isEmpty ? placeholder(in: context) : Entry(saved, period, use, at: .now)
     }
 
     /// The app reloads the widget whenever a receipt changes, so it only has to move on when a new month starts.
     func timeline(for intent: TotalIntent, in context: Context) async -> Timeline<Entry> {
         let saved = RunningTotalStore.load(), now = Date.now
-        guard intent.period != .all, let next = Calendar(identifier: .gregorian).dateInterval(of: .month, for: now)?.end else {
-            return Timeline(entries: [Entry(saved, intent.period, at: now)], policy: .never)
+        let period = WidgetPeriod(saved: intent.period), use = WidgetReceipts.use(intent.receipts)
+        guard period != .all, let next = Calendar(identifier: .gregorian).dateInterval(of: .month, for: now)?.end else {
+            return Timeline(entries: [Entry(saved, period, use, at: now)], policy: .never)
         }
-        return Timeline(entries: [Entry(saved, intent.period, at: now), Entry(saved, intent.period, at: next)], policy: .atEnd)
+        return Timeline(entries: [Entry(saved, period, use, at: now), Entry(saved, period, use, at: next)], policy: .atEnd)
     }
 }
 
 struct RunningTotalView: View {
     let total: RunningTotal?
     let title: String?
+    var use = ReceiptUse.all
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
@@ -90,7 +113,7 @@ struct RunningTotalView: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: "receipt").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(total == nil ? "Open TaxWidget to load your total." : title.map { "No receipts from \($0) yet." } ?? "Add a receipt to see your running total.")
+                Text(total == nil ? "Open TaxWidget to load your total." : title.map { "No \(use == .all ? "" : use.title.lowercased() + " ")receipts from \($0) yet." } ?? (use == .all ? "Add a receipt to see your running total." : "No \(use.title.lowercased()) receipts yet."))
                     .font(.subheadline)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -104,7 +127,7 @@ struct RunningTotalView: View {
             Text(total.totalCents.dollars).font(.title.bold()).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1).widgetAccentable()
             Spacer(minLength: 0)
             if !total.shares.isEmpty || total.feeCents > 0 { SplitBar(shares: total.shares, feeCents: total.feeCents).frame(height: 10) }
-            Text("\(total.receiptCount) \(total.receiptCount == 1 ? "receipt" : "receipts")").font(.caption).foregroundStyle(.secondary)
+            Text(use.receipts(total.receiptCount)).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

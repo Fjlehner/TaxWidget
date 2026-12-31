@@ -40,8 +40,8 @@ private func sum(_ r: PaidByTax) -> Int { (r.added + r.older + r.centers).reduce
 }
 
 /// Nothing is lost or counted twice, and no government shows a rate it didn't have.
-@Test func linesAddUpEverywhere() throws {
-    for place in taxes.rules.places {
+@Test(arguments: everyPlace) func linesAddUpEverywhere(_ part: Int) throws {
+    for place in places(taxes.rules, part: part) {
         for category in ItemCategory.allCases {
             let all = try ["2012-06-01", "2019-06-01", "2023-06-01", "2026-12-20", "2027-02-01"].filter { TaxDate($0)! >= place.coverageFrom ?? taxes.rules.coverageFrom }
                 .flatMap { day in try [199, 1234, 100_00].map { try receipt(place.id, day, category, $0) } }

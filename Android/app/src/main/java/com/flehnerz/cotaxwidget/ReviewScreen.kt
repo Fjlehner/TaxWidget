@@ -1,17 +1,23 @@
 package com.flehnerz.cotaxwidget
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -68,6 +74,17 @@ import java.time.ZoneOffset
             { Choose("Date", AnnotatedString(r.text("dateText") ?: "Choose")) { picking = Picking.Day } }))
         r.text("areaSource")?.let { Box(Modifier.padding(horizontal = 16.dp)) { Links(listOf(JSONObject().put("title", "Source").put("url", it))) } }
 
+        Card(footer = AnnotatedString("Reports and thank-you images can show either kind, or both."), rows = listOf({
+            Row(Modifier.fillMaxWidth().padding(4.dp).selectableGroup(), Arrangement.spacedBy(4.dp)) {
+                for ((name, isBusiness) in listOf("Personal" to false, "Small business" to true)) {
+                    val isChosen = form.optBoolean("isBusiness") == isBusiness
+                    Text(name, Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(if (isChosen) look.accent else look.card)
+                        .selectable(isChosen, role = Role.RadioButton) { edit { if (isBusiness) put("isBusiness", true) else remove("isBusiness") } }.padding(vertical = 12.dp),
+                        if (isChosen) look.card else look.text, textAlign = TextAlign.Center)
+                }
+            }
+        }))
+
         val taxRow: @Composable () -> Unit = { Amount(AnnotatedString("Sales tax"), form.cents("taxCents"), fills) { setTax(it, isTyped = true) } }
         val taxNote = r.marked("taxNote")
         if (isTaxMissing) Card(AnnotatedString("Sales tax"), taxNote, rows = listOfNotNull(taxRow,
@@ -115,8 +132,8 @@ import java.time.ZoneOffset
     }
 
     when (val p = picking) {
-        Picking.City -> Options(choices.getJSONArray("places").objects(), { picking = null }) { edit { put("placeID", it) }; picking = null }
-        is Picking.Type -> Options(choices.getJSONArray("categories").objects(), { picking = null }) { areTypesChanged = true; edit { getJSONArray("items").getJSONObject(p.item).put("category", it) }; picking = null }
+        Picking.City -> Options(choices.getJSONArray("places").objects(), form.text("placeID"), { picking = null }) { edit { put("placeID", it) }; picking = null }
+        is Picking.Type -> Options(choices.getJSONArray("categories").objects(), form.getJSONArray("items").getJSONObject(p.item).getString("category"), { picking = null }) { areTypesChanged = true; edit { getJSONArray("items").getJSONObject(p.item).put("category", it) }; picking = null }
         Picking.Day -> Day(form.text("date"), { picking = null }) { edit { put("date", it) }; picking = null }
         null -> {}
     }
@@ -186,14 +203,6 @@ private fun parse(typed: String): Int? {
     val text = if ('.' !in typed && Regex(",\\d{1,2}$").containsMatchIn(typed)) typed.replace(',', '.') else typed
     val value = text.filter { it in '0'..'9' || it == '.' || it == '-' }.toBigDecimalOrNull() ?: return null
     return if (value.abs() < 1_000_000.toBigDecimal()) value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).toInt() else null
-}
-
-@Composable private fun Options(options: List<JSONObject>, close: () -> Unit, pick: (String) -> Unit) = Dialog(close) {
-    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp), color = look.card, contentColor = look.text) {
-        LazyColumn(Modifier.heightIn(max = 520.dp)) {
-            items(options) { Text(it.marked("name"), Modifier.fillMaxWidth().clickable { pick(it.getString("id")) }.padding(horizontal = 20.dp, vertical = 14.dp)) }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

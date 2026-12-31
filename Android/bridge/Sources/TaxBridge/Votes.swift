@@ -73,11 +73,12 @@ extension Screen {
     }
 
     private func legislature(_ id: String, _ d: Decision, _ what: String, _ paidCents: Int) -> [Element] {
-        let signed = rules.signedLaws.first { $0.name == d.name }, when = "extra on one receipt"
+        let signed = rules.signedLaws.first { $0.name == d.name }, isBusiness = params["index"].flatMap { Int($0) }.map { forms.indices.contains($0) && forms[$0].isBusiness == true } ?? false
+        let when = ReceiptUse.oneReceipt(isBusiness: isBusiness), use = (isBusiness ? ReceiptUse.business : .all).rawValue
         // Offered whichever legislators are chosen, since the governor signed it for everyone.
         let governor: [Element] = signed.flatMap { s in
             ThankYou(self, governorFor: [s], cents: paidCents, when: when, what: what).map { _ in
-                [.button("Thank \(s.governor)", icon: "sign", route: "thankYou", ["signed": s.id, "cents": String(paidCents), "when": when, "what": what])]
+                [.button("Thank \(s.governor)", icon: "sign", route: "thankYou", ["signed": s.id, "cents": String(paidCents), "when": when, "what": what, "use": use])]
             }
         } ?? []
         guard let house = d.house, let senate = d.senate else {
@@ -91,7 +92,7 @@ extension Screen {
             }
         }
         if ThankYou(self, people: mine, laws: [id], cents: paidCents, when: when, what: what) != nil {
-            rows.append(.button("Make thank-you images", icon: "thanks", route: "thankYou", ["laws": id, "people": mine.map(\.id).joined(separator: separator), "cents": String(paidCents), "when": when, "what": what]))
+            rows.append(.button("Make thank-you images", icon: "thanks", route: "thankYou", ["laws": id, "people": mine.map(\.id).joined(separator: separator), "cents": String(paidCents), "when": when, "what": what, "use": use]))
         }
         rows += governor
         rows.append(.button(seats.isEmpty ? "See your legislators' votes" : "Voting records and districts", route: "legislators", ["receipt": "yes"]))

@@ -80,6 +80,9 @@ public enum ItemCategory: String, Codable, Sendable, CaseIterable {
     case medicalMarijuana
     /// Taxed by the gallon instead of by the price.
     case gasoline, diesel
+    /// Goods the state doesn't tax. A city, county or district only leaves them out if the state lists that letter for it.
+    case machinery, homeEnergy, charitySale, farmEquipment, vendingFood, heavyVehicle, renewableEnergy, beetleWood, schoolSale
+    case recyclingMachinery, factoryBuiltHome, diapers, periodProducts, energyStorage, lowCarbonMaterials
 
     /// Taxed at the general rate unless a jurisdiction says otherwise.
     var isGeneralGoods: Bool { [.general, .ammunition, .vape, .nicotine, .tobacco, .retailMarijuana, .medicalMarijuana].contains(self) }
@@ -129,6 +132,8 @@ public struct ChargeLaw: Codable, Sendable {
     public let note: String?
     /// A company's own page about the charge.
     public let explainedBy: String?
+
+    public init(from: TaxDate?, reason: Reason, note: String?, explainedBy: String?) { (self.from, self.reason, self.note, self.explainedBy) = (from, reason, note, explainedBy) }
 }
 
 public struct CategoryRule: Codable, Sendable {
@@ -154,6 +159,10 @@ public struct Jurisdiction: Codable, Sendable {
     public internal(set) var rates: [RatePeriod]
     /// Categories missing here, other than `general`, are treated as unverified.
     public let categories: [String: [CategoryRule]]
+    /// What the state's list of exemptions says, by date. Nil when a city collects its own tax, so it has its own rules.
+    public internal(set) var exemptions: [ExemptionPeriod]?
+    /// The city collects its own sales tax instead of the state.
+    public internal(set) var collectsOwnTax: Bool?
 }
 
 public struct Place: Codable, Sendable {
@@ -169,7 +178,9 @@ public struct Place: Codable, Sendable {
     /// The city this is a part of, when a special district covers only some of its addresses.
     public let partOf: String?
     /// How to tell the parts of a city apart, and where that comes from.
-    public let areaNote: String?, areaSource: String?
+    public internal(set) var areaNote: String?, areaSource: String?
+    /// Set when it comes only from the state's rate tables, so nothing is known about its votes or its own special taxes.
+    public internal(set) var isFromStateTables: Bool?
 }
 
 /// A percentage fee that is not a tax, but is itself taxed, such as a shopping center's
@@ -261,8 +272,10 @@ public struct TaxRules: Codable, Sendable {
     /// Rates after this date may be missing changes, so receipts are not judged.
     public let verifiedThrough: TaxDate
     public let updated: TaxDate
-    public let jurisdictions: [Jurisdiction]
-    public let places: [Place]
+    public internal(set) var jurisdictions: [Jurisdiction]
+    public internal(set) var places: [Place]
+    /// What each of the state's exemption letters stands for.
+    public internal(set) var exemptionLabels: [ExemptionLabel]?
     public let deliveryFees: [DeliveryFee]
     /// The state's flat fee per app-based ride, which works like the delivery fee.
     public let rideFees: [DeliveryFee]?
@@ -279,8 +292,9 @@ public struct TaxRules: Codable, Sendable {
     public let stateLaws: [StateLaw]?
     public let priceIndex: PriceIndex?
 
-    public init(json: Data) throws {
+    public init(json: Data, statewide: Data? = nil) throws {
         self = try JSONDecoder().decode(TaxRules.self, from: json)
+        if let statewide { add(try JSONDecoder().decode(Statewide.self, from: statewide)) }
         try validate()
         try validateDecisions()
         try validateSeatHistory()
@@ -291,10 +305,11 @@ public struct TaxRules: Codable, Sendable {
     }
 
     public static func colorado() throws -> TaxRules {
-        guard let url = Bundle.module.url(forResource: "colorado", withExtension: "json") else {
-            throw TaxError.invalidRules("colorado.json is missing")
+        func file(_ name: String) throws -> Data {
+            guard let url = Bundle.module.url(forResource: name, withExtension: "json") else { throw TaxError.invalidRules("\(name).json is missing") }
+            return try Data(contentsOf: url)
         }
-        return try TaxRules(json: Data(contentsOf: url))
+        return try TaxRules(json: file("colorado"), statewide: file("statewide"))
     }
 
     private func validate() throws {

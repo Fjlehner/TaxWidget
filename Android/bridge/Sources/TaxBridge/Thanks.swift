@@ -62,29 +62,18 @@ struct ThankYou {
         (names, gifts, isGovernor) = ([governor], laws.map(Gift.init), true)
         (self.cents, self.when, self.what) = (cents, when, what)
     }
-
-    static let signOffs = [
-        "Truly, you shouldn't have. No, really.",
-        // Politicians in general say Colorado is unaffordable. These don't claim that the people named on the image said it.
-        "Colorado is unaffordable, they say. I wonder why.", "Nothing says \"affordable Colorado\" like one more tax.",
-        "Who knew an affordable Colorado would cost so much?", "Any more affordable and I'll have to move to Wyoming.",
-        "Let me know when the affordable part starts.",
-        "I was only going to waste it on groceries.", "What would I ever do with my own money?",
-        "I'm sure you needed it more than I did.", "My wallet has never felt lighter.", "It's the thought that counts. And the cents.",
-        "Keeping it myself would have been so awkward.", "And here I thought I had enough bills.", "Please, don't go to any more trouble.",
-        "I'll treasure the receipt always.",
-    ]
 }
 
 extension Screen {
-    private var line: Int { (params["line"].flatMap { Int($0) } ?? 0) % ThankYou.signOffs.count }
-    private var anotherLine: Element { .button("Try another line", icon: "again", set: "line", to: String((line + 1) % ThankYou.signOffs.count)) }
+    private var signOffs: [String] { chosenUse.signOffs }
+    private var line: Int { (params["line"].flatMap { Int($0) } ?? 0) % signOffs.count }
+    private var anotherLine: Element { .button("Try another line", icon: "again", set: "line", to: String((line + 1) % signOffs.count)) }
 
     /// The first picture, then the laws, three to a picture. Each carries the names, so it still makes sense when shared alone.
     private func cards(_ names: [String], _ gifts: [Gift], isGovernor: Bool, _ middle: [Card.Part]) -> [Card] {
         let pages = gifts.pages(ofAtMost: 3), isOnly = gifts.count == 1
         let first = Card(top: [.text("Oh, thank you,", 34, serif: true, color: "gold")],
-                         parts: [.text(list(names) + "!", 29, bold: true, lines: 3), .space] + middle + [.space, .rule, .text(ThankYou.signOffs[line], 19, serif: true, color: "gold", gap: 10)], page: "1 of \(pages.count + 1)")
+                         parts: [.text(list(names) + "!", 29, bold: true, lines: 3), .space] + middle + [.space, .rule, .text(signOffs[line], 19, serif: true, color: "gold", gap: 10)], page: "1 of \(pages.count + 1)")
         // Names and "co-sponsored" stay on one line.
         let joined = list(names.map { $0.replacingOccurrences(of: " ", with: "\u{A0}") })
         return [first] + pages.enumerated().map { i, gifts in
@@ -108,8 +97,9 @@ extension Screen {
             thanks = ThankYou(self, people: mine.filter { people.contains($0.id) }, laws: (params["laws"] ?? "").parts, cents: cents, when: when, what: what)
         }
         guard let t = thanks else { return nil }
+        let payer = (params["use"].flatMap(ReceiptUse.init) ?? .all).payer
         let cards = cards(t.names, t.gifts, isGovernor: t.isGovernor, [
-            .text("for so generously helping me part with"), .text(money(t.cents), 60, bold: true, color: "gold", lines: 1), .text(t.when, bold: true), .text(t.what, lines: 3, gap: 4),
+            .text("for so generously helping \(payer) part with"), .text(money(t.cents), 60, bold: true, color: "gold", lines: 1), .text(t.when, bold: true), .text(t.what, lines: 3, gap: 4),
         ])
         return Page(title: "Thank-you images", sections: [Section(isPlain: true, [.cards(cards), anotherLine]
             + note(t.isGovernor ? "The images don't show the store, the date or your items." : "The images name your legislators, which hints at where you live. They don't show the store, the date or your items.", cards))])
@@ -133,16 +123,16 @@ extension Screen {
             names = people.map(\.title)
         }
         let left = Set((params["left"] ?? "").parts), shown = laws.filter { !left.contains($0.id) }
-        let paid = forms.compactMap(\.receipt).map(engine.paidByLaw).map { p in shown.reduce(0) { $0 + (p[$1.id] ?? 0) } }.filter { $0 > 0 }
+        let use = chosenUse, paid = chosenForms.compactMap(\.receipt).map(engine.paidByLaw).map { p in shown.reduce(0) { $0 + (p[$1.id] ?? 0) } }.filter { $0 > 0 }
         let showsPaid = params["paid"] != "no", cents = showsPaid ? paid.reduce(0, +) : 0
 
         var options: [Element.Option] = backers.count > 1 ? [.init(id: "legislators", name: Marked("Both my legislators"))] : []
         options += backers.map { .init(id: backers.count > 1 ? "member:\($0.id)" : "legislators", name: Marked($0.title)) } + rules.governors.map { .init(id: "governor:\($0)", name: Marked($0)) }
         var page = Page(title: "Thank your politicians", sections: [
-            Section(footer: !mine.isEmpty && backers.isEmpty ? "\(list(mine.map(\.title))) didn't vote for or sponsor any of the state tax and fee laws in this app, so no thanks needed there." : nil, [.pick("Thank", "who", chosen, options)]),
+            Section(footer: !mine.isEmpty && backers.isEmpty ? "\(list(mine.map(\.title))) didn't vote for or sponsor any of the state tax and fee laws in this app, so no thanks needed there." : nil, [.pick("Thank", "who", chosen, options)] + usePicker()),
         ])
         if shown.isEmpty { page.sections.append(Section([.text("Turn on at least one law below.", "gray")])) } else {
-            let middle: [Card.Part] = cents > 0 ? [.text("for so generously helping me part with"), .text(money(cents), 60, bold: true, color: "gold", lines: 1), .text("so far, on \(count(paid.count, "receipt"))", bold: true)] : []
+            let middle: [Card.Part] = cents > 0 ? [.text("for so generously helping \(use.payer) part with"), .text(money(cents), 60, bold: true, color: "gold", lines: 1), .text("so far, on \(use.receipts(paid.count))", bold: true)] : []
             let cards = cards(names, shown.map(\.gift), isGovernor: isGovernor, middle + [.text("\(cents > 0 ? "and for" : "for") the gift of \(shown.count == 1 ? "a tax law" : "\(shown.count) tax laws").", gap: cents > 0 ? 8 : 0)])
             page.sections.append(Section(isPlain: true, [.cards(cards), anotherLine] + note(isGovernor ? "The images never show stores, dates or items." : "The images name your legislators, which hints at where you live. They never show stores, dates or items.", cards)))
         }

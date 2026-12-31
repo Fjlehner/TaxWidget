@@ -32,6 +32,12 @@ extension Screen {
         top.append(.iconText(verdict(b, isEstimated: isEstimated), isEstimated ? "unsure" : b.verdict == .matches ? "good" : b.verdict == .higher || b.verdict == .lower ? "off" : "unsure"))
         page.sections.append(Section(top))
 
+        // A tax that isn't on this receipt but will be on the next one.
+        for start in engine.stateTaxStarting(after: receipt) {
+            page.sections.append(Section(start.title, footer: TaxStart.footer, [.stack([.pair("The same purchase from \(start.from.short)", "+" + money(start.cents), detail: start.detail(price: money(start.priceCents)), style: "warning"),
+                .text(start.explanation, "small"), .links([("The state's guide", start.source)])] + law(.init(from: nil, reason: start.reason, note: nil, explainedBy: nil), paidCents: 0))]))
+        }
+
         // Who got the sales tax.
         var who = b.printedTaxCents == 0 && b.shares.isEmpty ? [Element.text(receipt.isOnlyFuel ? "None was charged. Fuel is taxed by the gallon instead." : "No sales tax was charged.", "gray")] : Element.split(b.shares.map(share))
         if b.unattributedCents != 0 { who.append(.pair(b.unattributedCents > 0 ? "Not explained" : "Less than expected", money(b.unattributedCents), style: "warning")) }

@@ -27,6 +27,12 @@ struct ReviewView: View {
         return (showsExcise ? "Taxes" : "Sales tax") + (hasFees ? ", fees and total" : " and total")
     }
 
+    private static let cities = taxEngine.rules.places.sorted { $0.name < $1.name }.map { (id: $0.id, name: $0.name) }
+    private static let types: [ChoiceButton<ItemCategory>.Group] = [
+        .init(choices: ItemCategory.common.map { ($0, $0.letteredTitle) }),
+        .init(title: "Other exemptions", choices: ItemCategory.otherExemptions.map { ($0, $0.letteredTitle) }),
+    ]
+
     var body: some View {
         NavigationStack {
             Form {
@@ -41,12 +47,7 @@ struct ReviewView: View {
                 }
                 Section {
                     TextField("Store name", text: $form.merchant)
-                    Picker("City", selection: $form.placeID) {
-                        Text("Choose").tag(String?.none)
-                        ForEach(taxEngine.rules.places.sorted { $0.name < $1.name }, id: \.id) { Text(marking: $0.name).tag(Optional($0.id)) }
-                    }
-                    // A pop-up menu would drop the strikethrough.
-                    .pickerStyle(.navigationLink)
+                    ChoiceButton(title: "City", selection: $form.placeID, groups: [.init(choices: Self.cities)])
                     if form.date == nil {
                         Button("Set the date") { form.date = TaxDate(.now) }
                     } else {
@@ -61,6 +62,13 @@ struct ReviewView: View {
                         }
                     }
                 }
+                Section {
+                    Picker("Tag", selection: Binding { form.isBusiness == true } set: { form.isBusiness = $0 ? true : nil }) {
+                        Text(ReceiptUse.personal.title).tag(false)
+                        Text(ReceiptUse.business.title).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } footer: { Text("Reports and thank-you images can show either kind, or both.") }
                 if isTaxMissing { missingTax }
                 Section {
                     ForEach($form.items) { $item in
@@ -69,9 +77,7 @@ struct ReviewView: View {
                                 TextField("Item", text: $item.name)
                                 MoneyField("Price", cents: $item.cents)
                             }
-                            Picker("Type", selection: $item.category) {
-                                ForEach(ItemCategory.allCases, id: \.self) { Text($0.title) }
-                            }
+                            ChoiceButton(title: "Type", selection: Binding { item.category } set: { if let type = $0 { item.category = type } }, groups: Self.types)
                             .font(.subheadline).foregroundStyle(.secondary)
                             if item.category.isFuel {
                                 HStack {
@@ -128,7 +134,7 @@ struct ReviewView: View {
         .onChange(of: form) { old, new in
             // Typing a tax isn't a reason to work it out again.
             var same = old
-            (same.taxCents, same.taxIsEstimated, same.merchant) = (new.taxCents, new.taxIsEstimated, new.merchant)
+            (same.taxCents, same.taxIsEstimated, same.merchant, same.isBusiness) = (new.taxCents, new.taxIsEstimated, new.merchant, new.isBusiness)
             if isTaxMissing && same != new { updateMissingTax() }
         }
     }

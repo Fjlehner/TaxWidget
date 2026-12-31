@@ -17,6 +17,11 @@ struct WidgetTotals: Codable, Equatable {
     var all = RunningTotal()
     /// By "2026" and "2026-12".
     var periods: [String: RunningTotal] = [:]
+    /// The same for "personal" and "business" receipts alone. Missing in totals saved before there were tags.
+    var byUse: [String: WidgetTotals]?
+
+    /// Nil when these receipts haven't been counted.
+    func only(_ use: ReceiptUse) -> WidgetTotals? { use == .all ? self : byUse.map { $0[use.rawValue] ?? WidgetTotals() } }
 
     static func keys(_ date: Date) -> (year: String, month: String) {
         let c = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: date)

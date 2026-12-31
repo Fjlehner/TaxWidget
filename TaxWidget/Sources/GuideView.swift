@@ -81,7 +81,7 @@ struct GuideView: View {
                 Text("Why does Colorado cost so much?").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 Text("Part of the answer was voted on at the State Capitol. More of it was approved close to home.").font(.title3)
                 Text(marking: "Since 2008, state lawmakers have passed at least \(allLaws.count) laws that added or raised taxes and fees on what you buy, drive or pay each month. \(allLaws.count { $0.year >= Self.cityStart }) of them came since \(String(Self.cityStart)).")
-                Text(marking: "Local governments added more. In the \(cities.count) cities this app covers, voters approved at least \(local.byVoters) local tax increases, and city councils approved \(local.byOfficials) without a new public vote.")
+                Text(marking: "Local governments added more. In the \(cities.count) cities with a full history in this app, voters approved at least \(local.byVoters) local tax increases, and city councils approved \(local.byOfficials) without a new public vote.")
                 Text("This short guide shows what they are, what they cost you, and who voted for them. Every fact links to its source.")
                     .foregroundStyle(.secondary)
             }
@@ -96,7 +96,7 @@ struct GuideView: View {
             Section(String(year)) { ForEach(laws) { StateLawRow(law: $0) } }
         }
         Section {
-            Text(marking: "In the \(cities.count) cities this app covers, voters approved at least \(local.byVoters) local tax increases since 2008. City councils approved \(local.byOfficials) more without a new public vote. Counties and special districts are included.").font(.subheadline)
+            Text(marking: "In the \(cities.count) cities with a full history in this app, voters approved at least \(local.byVoters) local tax increases since 2008. City councils approved \(local.byOfficials) more without a new public vote. Counties and special districts are included.").font(.subheadline)
         } header: { Text("Approved locally") } footer: {
             Text("The state list is what we could confirm, so there may be more. It leaves out income and property taxes, laws that only affect businesses, and laws that only restored a tax. A later page shows your city.")
         }
@@ -227,7 +227,7 @@ struct GuideView: View {
         Section("Good to know") {
             Label("Your receipts and choices stay on this iPhone.", systemImage: "lock")
             Label { Text(marking: "This app covers sales taxes and fees, and shows national inflation for comparison. Housing, insurance and wages also drive the cost of living, and it doesn't measure those.") } icon: { Image(systemName: "chart.pie") }
-            Label("Covers \(cities.map(\.name).formatted(.list(type: .and))) so far.", systemImage: "map")
+            Label("Covers all of Colorado. Rates go back to 2008 in \(cities.map(\.name).formatted(.list(type: .and))), and to 2022 everywhere else.", systemImage: "map")
             Label("To see this guide again, tap the people icon.", systemImage: "person.2")
         }
     }

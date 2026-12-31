@@ -33,6 +33,8 @@ struct Form: Codable, Equatable {
     var feeCents: [String: Int] = [:]
     var isDelivery = false
     var totalCents: Int?
+    /// True when tagged small business. Missing on personal receipts and on ones saved before this was added.
+    var isBusiness: Bool?
 
     var subtotalCents: Int { items.reduce(0) { $0 + $1.cents } }
     var exciseCents: Int { feeCents[FeeCheck.exciseID] ?? 0 }
@@ -124,32 +126,12 @@ struct Bridge {
 }
 
 struct Choices: Encodable {
-    struct Choice: Encodable { let id: String, name: Marked }
+    struct Choice: Encodable { let id: String, name: Marked; var group: String? }
     let places: [Choice], categories: [Choice]
     init(_ rules: TaxRules) {
         places = rules.places.sorted { $0.name < $1.name }.map { Choice(id: $0.id, name: Marked($0.name)) }
-        categories = ItemCategory.allCases.map { Choice(id: $0.rawValue, name: Marked($0.title)) }
-    }
-}
-
-extension ItemCategory {
-    var title: String {
-        switch self {
-        case .general: "General goods"
-        case .groceries: "Groceries"
-        case .preparedFood: "Restaurant food"
-        case .downloadedSoftware: "Downloaded software"
-        case .ride: "Ride"
-        case .ammunition: "Guns and ammunition"
-        case .vape: "Vapes and e-liquid"
-        case .nicotine: "Nicotine pouches and similar"
-        case .cigarettes: "Cigarettes"
-        case .tobacco: "Cigars and other tobacco"
-        case .retailMarijuana: "Recreational marijuana"
-        case .medicalMarijuana: "Medical marijuana"
-        case .gasoline: "Gasoline"
-        case .diesel: "Diesel"
-        }
+        categories = ItemCategory.common.map { Choice(id: $0.rawValue, name: Marked($0.letteredTitle)) }
+            + ItemCategory.otherExemptions.map { Choice(id: $0.rawValue, name: Marked($0.letteredTitle), group: "Other exemptions") }
     }
 }
 
@@ -157,8 +139,10 @@ extension ItemCategory {
 
 nonisolated(unsafe) private var bridge: Bridge?
 
+/// Both rule files, one after the other with a zero byte between them.
 @_cdecl("tax_load") public func taxLoad(_ json: UnsafePointer<UInt8>, _ count: Int32) -> Int32 {
-    guard let rules = try? TaxRules(json: Data(bytes: json, count: Int(count))) else { return 0 }
+    let files = Data(bytes: json, count: Int(count)).split(separator: 0)
+    guard files.count == 2, let rules = try? TaxRules(json: Data(files[0]), statewide: Data(files[1])) else { return 0 }
     bridge = Bridge(rules: rules)
     return 1
 }

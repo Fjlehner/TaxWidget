@@ -65,7 +65,7 @@ class Model(app: Application) : AndroidViewModel(app) {
 
     init {
         run("The app couldn't start") {
-            check(Engine.start { getApplication<Application>().assets.open("colorado.json").use { it.readBytes() } }) { "The tax rules could not be loaded." }
+            check(Engine.start { listOf("colorado.json", "statewide.json").map { name -> getApplication<Application>().assets.open(name).use { it.readBytes() } }.reduce { a, b -> a + byteArrayOf(0) + b } }) { "The tax rules could not be loaded." }
             receipts = withContext(Dispatchers.IO) {
                 // A photo still being taken or shared is minutes old at most.
                 photos().listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 3_600_000 }?.forEach(File::delete)
@@ -80,7 +80,7 @@ class Model(app: Application) : AndroidViewModel(app) {
     }
 
     fun run(title: String, work: suspend () -> Unit) = viewModelScope.launch {
-        try { work() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("TaxWidget", title, e); notice = Notice(title, (e as? ScanError ?: e).message ?: "") }
+        try { work() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("TaxWidget", title, e); notice = Notice(title, (e as? ScanError)?.message ?: "Something went wrong. Please try again.") }
     }
 
     private fun forms() = JSONArray(receipts.map { it.form })
@@ -170,15 +170,15 @@ class Model(app: Application) : AndroidViewModel(app) {
 
     fun saveBackup(to: Uri) = run("The backup wasn't saved") {
         val text = Engine.ask("backup", "saved" to saved(), "settings" to settings.json()).getString("text")
-        withContext(Dispatchers.IO) { (getApplication<Application>().contentResolver.openOutputStream(to, "wt") ?: throw java.io.IOException("That file couldn't be opened.")).use { it.write(text.toByteArray()) } }
+        withContext(Dispatchers.IO) { (getApplication<Application>().contentResolver.openOutputStream(to, "wt") ?: throw ScanError("That file couldn't be opened.")).use { it.write(text.toByteArray()) } }
         notice = Notice("Backup saved", "It has ${receipts.size} ${if (receipts.size == 1) "receipt" else "receipts"}.")
     }
 
     fun restoreBackup(from: Uri) = run("The backup wasn't restored") {
         val text = withContext(Dispatchers.IO) {
-            (getApplication<Application>().contentResolver.openInputStream(from) ?: throw java.io.IOException("That file couldn't be opened.")).use { stream ->
+            (getApplication<Application>().contentResolver.openInputStream(from) ?: throw ScanError("That file couldn't be opened.")).use { stream ->
                 val most = 30_000_000; val bytes = java.io.ByteArrayOutputStream(); val part = ByteArray(65_536)
-                while (true) { val n = stream.read(part); if (n < 0) break; bytes.write(part, 0, n); if (bytes.size() > most) throw java.io.IOException("That file is too large to be a TaxWidget backup. Nothing was changed.") }
+                while (true) { val n = stream.read(part); if (n < 0) break; bytes.write(part, 0, n); if (bytes.size() > most) throw ScanError("That file is too large to be a TaxWidget backup. Nothing was changed.") }
                 bytes.toString("UTF-8")
             }
         }

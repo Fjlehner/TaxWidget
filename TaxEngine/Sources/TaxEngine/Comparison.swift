@@ -182,7 +182,7 @@ extension TaxEngine {
 
     private static func changeDates(of j: Jurisdiction) -> [TaxDate] {
         let periods = j.rates.map { ($0.from, $0.to) } + j.categories.values.joined().map { ($0.from, $0.to) }
-        return Set(periods.flatMap { [$0.0] + ($0.1.map { [$0.nextDay] } ?? []) }).sorted()
+        return Set(periods.flatMap { [$0.0] + ($0.1.map { [$0.nextDay] } ?? []) } + (j.exemptions ?? []).map(\.from)).sorted()
     }
 
     private static func reason(for j: Jurisdiction, on date: TaxDate, totals: [ItemCategory: Int]) -> Reason? {

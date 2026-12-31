@@ -102,6 +102,15 @@ extension WidgetTotals {
     init(_ forms: [ReceiptForm]) { self = forms.reduce(WidgetTotals()) { $0.adding($1) } }
 
     func adding(_ form: ReceiptForm) -> WidgetTotals {
+        var result = counting(form)
+        // Totals saved before there were tags can't be sorted. The app replaces them when it opens.
+        guard byUse != nil || all.receiptCount == 0 else { return result }
+        let use: ReceiptUse = form.isBusiness == true ? .business : .personal
+        result.byUse = (byUse ?? [:]).merging([use.rawValue: (byUse?[use.rawValue] ?? WidgetTotals()).counting(form)]) { $1 }
+        return result
+    }
+
+    private func counting(_ form: ReceiptForm) -> WidgetTotals {
         let one = RunningTotal([form]), now = Self.keys(.now)
         var result = self
         result.all = all.adding(one)

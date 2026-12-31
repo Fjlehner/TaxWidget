@@ -14,6 +14,7 @@ struct ResultView: View {
                 switch Result(catching: { try taxEngine.breakdown(of: receipt) }) {
                 case .success(let result):
                     summary(result)
+                    ForEach(taxEngine.stateTaxStarting(after: receipt), id: \.category) { taxStart($0) }
                     whoGotIt(result)
                     let excise = result.fees.filter { $0.id == FeeCheck.exciseID }, support = result.fees.filter { $0.id == FeeCheck.driverSupportID }
                     let official = result.fees.filter { $0.id != FeeCheck.exciseID && $0.id != FeeCheck.driverSupportID }
@@ -33,6 +34,7 @@ struct ResultView: View {
                 }
             }
         }
+        .environment(\.isBusinessReceipt, saved.form.isBusiness == true)
         .navigationTitle(saved.form.merchant.isEmpty ? "Receipt" : saved.form.merchant)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Edit") { isEditing = true } }
@@ -53,7 +55,7 @@ struct ResultView: View {
     private func summary(_ r: TaxBreakdown) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                Text(marking: [taxEngine.rules.place(saved.form.placeID)?.name, saved.form.date?.short].compactMap { $0 }.joined(separator: " · "))
+                Text(marking: saved.form.summary)
                     .font(.subheadline).foregroundStyle(.secondary)
                 Text(saved.form.taxAndFeeCents.dollars).font(.largeTitle.bold()).monospacedDigit()
                 Text(marking: charges + (saved.form.totalCents.map { ", out of \($0.dollars) paid" } ?? " on \(saved.form.subtotalCents.dollars)"))
@@ -74,6 +76,21 @@ struct ResultView: View {
                 : r.verdict == .matches ? ("checkmark.circle.fill", .green) : isOff ? ("exclamationmark.triangle.fill", .orange) : ("questionmark.circle.fill", .secondary)
             Label { Text(verdict(r)) } icon: { Image(systemName: symbol).foregroundStyle(color) }
         }
+    }
+
+    /// A tax that isn't on this receipt but will be on the next one.
+    private func taxStart(_ start: TaxStart) -> some View {
+        Section {
+            LabeledContent {
+                Text("+" + start.cents.dollars).monospacedDigit().foregroundStyle(.orange)
+            } label: {
+                Text("The same purchase from \(start.from.short)")
+                Text(start.detail(price: start.priceCents.dollars))
+            }
+            Text(start.explanation).font(.subheadline)
+            if let url = URL(string: start.source) { Link("The state's guide", destination: url).font(.subheadline) }
+            ChargeLawView(law: .init(from: nil, reason: start.reason, note: nil, explainedBy: nil), paidCents: 0)
+        } header: { Text(start.title) } footer: { Text(TaxStart.footer) }
     }
 
     private func whoGotIt(_ r: TaxBreakdown) -> some View {

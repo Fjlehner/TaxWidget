@@ -8,7 +8,7 @@ extension TaxEngine {
         }
         for (id, cents) in receipt.printedFeeCents where cents > 0 { add(rules.law(behind: id)?.reason.decision, cents) }
         for charge in fuelCharges(in: receipt) { add(rules.law(behind: charge.id)?.reason.decision, charge.cents) }
-        let start = rules.places.first { $0.id == receipt.placeID }?.coverageFrom ?? rules.coverageFrom
+        let start = place(receipt.placeID)?.coverageFrom ?? rules.coverageFrom
         if let c = try? compare(receipt, to: start), c.chargedAsExpected {
             for change in c.changes { add(change.reason?.decision, change.cents) }
         }

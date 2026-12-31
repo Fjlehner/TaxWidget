@@ -46,7 +46,7 @@ extension TaxEngine {
                 list.append(.init(id: charge.chargeID, name: rules.officialName(of: charge), from: next, amount: .notAnnounced(currentCents: last.totalCents, unit: charge.unit), reason: last.reason))
             }
         }
-        let members = rules.places.first { $0.id == placeID }?.jurisdictions ?? []
+        let members = place(placeID)?.jurisdictions ?? []
         for tax in rules.hiddenTaxes ?? [] where tax.jurisdiction.map(members.contains) ?? true {
             for (old, new) in zip(tax.rates, tax.rates.dropFirst()) where isInWindow(new.from) {
                 let amount: UpcomingChange.Amount

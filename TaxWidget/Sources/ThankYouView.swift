@@ -40,6 +40,7 @@ struct ThankYou: Identifiable {
     /// Completes the amount, such as "extra on one receipt".
     let when: String
     let what: String
+    var use = ReceiptUse.all
 
     /// Nil when none of these people backed every one of these laws, or nothing extra was paid.
     init?(people: [Legislator], laws: [Decision], cents: Int, when: String, what: String) {
@@ -80,17 +81,6 @@ struct ThankYouCard: View {
         (0...thanks.gifts.pages(ofAtMost: 3).count).map { ThankYouCard(thanks: thanks, signOff: signOff, page: $0) }
     }
 
-    static let signOffs = [
-        "Truly, you shouldn't have. No, really.",
-        // Politicians in general say Colorado is unaffordable. These don't claim that the people named on the image said it.
-        "Colorado is unaffordable, they say. I wonder why.", "Nothing says \"affordable Colorado\" like one more tax.",
-        "Who knew an affordable Colorado would cost so much?", "Any more affordable and I'll have to move to Wyoming.",
-        "Let me know when the affordable part starts.",
-        "I was only going to waste it on groceries.", "What would I ever do with my own money?",
-        "I'm sure you needed it more than I did.", "My wallet has never felt lighter.", "It's the thought that counts. And the cents.",
-        "Keeping it myself would have been so awkward.", "And here I thought I had enough bills.", "Please, don't go to any more trouble.",
-        "I'll treasure the receipt always.",
-    ]
     private let gold = Color.thanksGold
 
     var body: some View {
@@ -99,7 +89,7 @@ struct ThankYouCard: View {
             if page > 0 { GiftsPage(names: thanks.names, gifts: pages[page - 1], isOnly: thanks.gifts.count == 1, isGovernor: thanks.isGovernor, number: number) } else {
             ThanksHeader(names: thanks.names)
             Spacer(minLength: 8)
-            Text("for so generously helping me part with").font(.system(size: 17))
+            Text("for so generously helping \(thanks.use.payer) part with").font(.system(size: 17))
             Text(thanks.cents.dollars).font(.system(size: 60, weight: .heavy)).foregroundStyle(gold).minimumScaleFactor(0.5).lineLimit(1)
             Text(thanks.when).font(.system(size: 17, weight: .semibold))
             Text(marking: thanks.what).font(.system(size: 17)).padding(.top, 4).lineLimit(3).minimumScaleFactor(0.7)
@@ -119,7 +109,7 @@ struct ThankYouView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                ShareableCards(note: thanks.isGovernor ? "The images don't show the store, the date or your items." : "The images name your legislators, which hints at where you live. They don't show the store, the date or your items.") { ThankYouCard.set(thanks, signOff: $0) }
+                ShareableCards(lines: thanks.use.signOffs, note: thanks.isGovernor ? "The images don't show the store, the date or your items." : "The images name your legislators, which hints at where you live. They don't show the store, the date or your items.") { ThankYouCard.set(thanks, signOff: $0) }
                     .padding()
             }
             .navigationTitle("Thank-you images").navigationBarTitleDisplayMode(.inline)
@@ -132,13 +122,13 @@ struct ThankYouView: View {
 struct ShareableCards<Card: View>: View {
     var title = "Thank-you image"
     /// Empty for pictures with no last line to choose.
-    var lines = ThankYouCard.signOffs
+    let lines: [String]
     let note: String
     let cards: (_ signOff: String) -> [Card]
     @State private var line = 0
 
     var body: some View {
-        let cards = cards(lines.isEmpty ? "" : lines[line])
+        let cards = cards(lines.isEmpty ? "" : lines[line % lines.count])
         VStack(spacing: 18) {
             CardPages(title: title, cards: cards, images: cards.compactMap(render), line: line) {
                 if !lines.isEmpty { Button("Try another line", systemImage: "arrow.triangle.2.circlepath") { line = (line + 1) % lines.count }.buttonStyle(.borderless) }

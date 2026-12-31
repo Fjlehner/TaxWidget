@@ -210,3 +210,68 @@ private let routes: [(String, [String: String])] = [("home", [:]), ("receipt", [
     let r = BackupFile.restore(text, here: [])
     #expect(r.message == "1 receipt added." && r.added[0].form.items[0].cents == 6400 && r.added[0].addedAt == 820369663.022875 && r.choices == ["senator": "34"])
 }
+
+@Test func softwareWarnsAboutTheTaxIn2027() {
+    let app = form("App", "2026-12-20", "fort-collins", tax: 0, [(20_00, .downloadedSoftware)])
+    let page = screen([app], ["index": "0"]).page("receipt")
+    #expect(page?.sections[1].title.map { words($0) } == "Sales tax starts in 2027")
+    #expect(text(page).contains("+$0.58") && text(page).contains("House Bill 26-1223") && text(page).contains("Alleged Purpose") && text(page).contains("used online"))
+    #expect(!text(screen([form("App", "2027-01-02", "fort-collins", tax: 58, [(20_00, .downloadedSoftware)])], ["index": "0"]).page("receipt")).contains("Sales tax starts"))
+    #expect(!text(screen(samples, ["index": "0"]).page("receipt")).contains("Sales tax starts"))
+}
+
+// MARK: Personal and small business
+
+private let mixed = [furniture, gas, ammunition].enumerated().map { i, f in var f = f; if i != 1 { f.isBusiness = true }; return f }
+
+@Test func theUseChoiceOnlyShowsOnceAReceiptIsTagged() {
+    for route in ["home", "months", "taxes", "thanks"] {
+        #expect(!elements(screen(samples, ["use": "business"]).page(route)).contains { $0.key == "use" }, "\(route)")
+        #expect(elements(screen(mixed).page(route)).first { $0.key == "use" }?.options?.map(\.id) == ["all", "personal", "business"], "\(route)")
+    }
+}
+
+@Test func eachUseCountsOnlyItsReceipts() {
+    func total(_ forms: [Form]) -> String { money(forms.reduce(0) { $0 + bridge.paid($1) }) }
+    for (use, forms, name) in [("business", [furniture, ammunition], "2 small business receipts"), ("personal", [gas], "1 personal receipt"), ("all", samples, "3 receipts")] {
+        for route in ["home", "months", "taxes"] { #expect(elements(screen(mixed, ["use": use]).page(route)).first { $0.style == "big" }?.text.map { words($0) } == total(forms), "\(route) \(use)") }
+        let home = screen(mixed, ["use": use]).page("home")
+        #expect(text(home).contains(name))
+        // Every page opened from here keeps the choice, and rows still open the right receipt.
+        #expect(elements(home).filter { ["taxes", "months", "thanks"].contains($0.route) }.allSatisfy { $0.params?["use"] == use })
+        #expect(elements(home).filter { $0.route == "receipt" }.map { mixed[Int($0.params!["index"]!)!].merchant } == forms.map(\.merchant))
+        let cards = elements(screen(mixed, ["use": use]).page("shareTaxes")).flatMap { $0.cards ?? [] }
+        #expect(cards[0].parts.contains { $0.text.map { words($0) } == "on \(name)" } && cards[0].parts.contains { $0.text.map { words($0) } == total(forms) })
+        #expect(words(cards[0].top[0].text).hasSuffix(use == "business" ? "my small business" : "me"))
+    }
+    // The two kinds add up to the whole.
+    let w = screen(mixed).widget()
+    #expect(w.all!.total == total(samples) && w.byUse!["business"]!.all!.total == total([furniture, ammunition]) && w.byUse!["personal"]!.all!.receipts == "1 personal receipt")
+}
+
+@Test func thankYouImagesFollowTheUse() {
+    func all(_ page: Page?) -> String { elements(page).flatMap { $0.cards ?? [] }.flatMap { $0.top + $0.parts }.map { words($0.text) }.joined(separator: "\n") }
+    let governor = "governor:" + bridge.rules.governors.first { g in bridge.rules.signedLaws.contains { $0.governor == g && $0.name == "House Bill 24-1349" } }!
+    let business = all(screen(mixed, ["use": "business", "who": governor]).page("thanks")), both = all(screen(mixed, ["who": governor]).page("thanks"))
+    #expect(business.contains("helping my small business part with") && business.contains("small business receipt") && both.contains("helping me part with"))
+    // A tagged receipt words its own image, and an untagged one doesn't.
+    for (forms, isBusiness) in [(mixed, true), (samples, false)] {
+        let button = elements(screen(forms, ["index": "2"]).page("receipt")).first { $0.route == "thankYou" }!
+        let image = all(screen(forms, button.params!).page("thankYou"))
+        #expect(image.contains("my small business") == isBusiness && image.contains("extra on one small business receipt") == isBusiness)
+        for i in 0..<20 { #expect(screen(forms, button.params!.merging(["line": String(i)]) { $1 }).page("thankYou") != nil) }
+    }
+}
+
+@Test func aGoneUseFallsBackToAll() {
+    #expect(text(screen([gas], ["use": "business"]).page("home")).contains("on 1 receipt"))
+    let onlyBusiness = [mixed[0]]
+    #expect(text(screen(onlyBusiness, ["use": "personal"]).page("home")).contains("on 1 receipt"))
+}
+
+@Test func theTagIsKeptInBackups() throws {
+    let text = try BackupFile.text(mixed.enumerated().map { Saved(addedAt: Double($0), form: $1) }, settings: [:]).text
+    #expect(BackupFile.restore(text, here: []).added.map(\.form) == mixed)
+    // Backups made before there were tags still open.
+    #expect(BackupFile.restore(try BackupFile.text([Saved(addedAt: 1, form: gas)], settings: [:]).text, here: []).added[0].form.isBusiness == nil)
+}
