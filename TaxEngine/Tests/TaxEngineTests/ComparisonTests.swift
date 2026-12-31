@@ -40,9 +40,10 @@ private func buy(_ d: String, _ place: String, _ cents: Int, tax: Int, _ categor
     // Past the verified date, so it must not claim what was paid.
     #expect(!rail.chargedAsExpected)
     let software = try e.compare(buy("2027-01-01", "loveland", 10_000, tax: 290, .downloadedSoftware), to: date("2026-12-31"))
-    #expect(software.changes.map(\.id) == ["co"] && software.changes.map(\.cents) == [290])
-    #expect(software.changes.first?.reason?.authority.contains("26-1223") == true)
-    #expect(software.unverifiedItems.map(\.jurisdictionID) == ["larimer", "loveland"])
+    #expect(software.changes.map(\.id) == ["co", "larimer", "larimer"] && software.changes.map(\.cents) == [290, 105, 30])
+    // Larimer County's own increase starts the same day, and gets only its part.
+    #expect(software.changes.map { $0.reason?.authority.contains("26-1223") } == [true, true, false])
+    #expect(software.unverifiedItems.map(\.jurisdictionID) == ["loveland"])
 }
 
 @Test func noChangeSaysNothing() throws {

@@ -79,10 +79,21 @@ func places(_ rules: TaxRules, part: Int) -> [Place] { rules.places.enumerated()
         try engine().breakdown(of: Receipt(date: date(d), placeID: "fort-collins",
             lines: [.init(category: .downloadedSoftware, cents: 10_000)], printedTaxCents: 290))
     }
-    #expect(try low("2026-12-31").expectedLowCents == 0)
-    let after = try low("2027-01-01")
-    #expect(after.expectedLowCents == 290)
-    #expect(after.unverifiedItems.map(\.jurisdictionID) == ["larimer", "fort-collins"])
+    // Fort Collins taxed it before the state and county did.
+    let before = try low("2026-12-31"), after = try low("2027-01-01")
+    #expect(before.expectedLowCents == 435 && before.unverifiedItems.isEmpty)
+    #expect(after.expectedLowCents == 435 + 290 + 135 && after.unverifiedItems.isEmpty)
+    // The city's guide is from September 2024.
+    #expect(try low("2024-09-03").unverifiedItems.map(\.jurisdictionID) == ["fort-collins"])
+}
+
+/// Local taxes the state collects follow its rule. Cities that collect their own don't.
+@Test func stateCollectedTaxesFollowTheSoftwareRule() throws {
+    for j in try engine().rules.jurisdictions where j.id != "co" {
+        let rules = j.categories["downloadedSoftware"]
+        if j.kind != .city || j.exemptions != nil && j.collectsOwnTax != true { #expect(rules?.map(\.treatment) == [.exempt, .general] && rules?.last?.from == date("2027-01-01"), "\(j.id)") }
+        else { #expect(rules == nil || j.id == "fort-collins", "\(j.id)") }
+    }
 }
 
 @Test func deliveryFeePartsAddUp() throws {

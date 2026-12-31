@@ -111,6 +111,22 @@ extension TaxRules {
     }
 }
 
+extension TaxRules {
+    /// The state's software rules also cover every local tax it collects. A city that collects its own decides for itself.
+    mutating func followStateOnSoftware() {
+        let software = ItemCategory.downloadedSoftware.rawValue
+        // The state's guide describes the rules since its exemption came back, and what replaces it.
+        guard let state = jurisdictions.first(where: { $0.kind == .state })?.categories[software]?.suffix(2), state.first?.treatment == .exempt else { return }
+        for i in jurisdictions.indices where jurisdictions[i].kind != .state && jurisdictions[i].categories[software] == nil {
+            guard jurisdictions[i].kind != .city || jurisdictions[i].exemptions != nil && jurisdictions[i].collectsOwnTax != true else { continue }
+            jurisdictions[i].categories[software] = state.map {
+                CategoryRule(from: $0.from, to: $0.to, treatment: $0.treatment, ratePer100k: nil, addedRatePer100k: nil, name: nil,
+                             source: "https://tax.colorado.gov/sites/default/files/2026-10/SUTT_Computer_Software_Oct_2026.pdf", reason: $0.reason)
+            }
+        }
+    }
+}
+
 extension TaxDate {
     var dayBefore: TaxDate {
         for day in stride(from: 31, through: 28, by: -1) where self.day == 1 {

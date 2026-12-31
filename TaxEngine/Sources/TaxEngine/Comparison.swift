@@ -114,6 +114,16 @@ extension TaxEngine {
                     }
                     continue
                 }
+                // An exemption can end the same day the rate changes. What the old rate adds is because of the exemption.
+                if let period, period.from == date, period.reason != nil || period.parts != nil,
+                   let oldRate = state.j.rates.first(where: { $0.to?.nextDay == date })?.ratePer100k {
+                    for (category, cents) in state.totals.sorted(by: { $0.key.rawValue < $1.key.rawValue }) where cents > 0 {
+                        guard let rules = state.j.categories[category.rawValue], let now = rules.first(where: { $0.from == date }), now.treatment == .general, let reason = now.reason,
+                              rules.first(where: { $0.to?.nextDay == date })?.treatment == .exempt else { continue }
+                        steps.append(Step(date: date, order: order, delta: cents * oldRate, reason: reason))
+                        delta -= cents * oldRate
+                    }
+                }
                 if delta == 0 { continue }
                 if let parts = period?.parts {
                     let whole = parts.reduce(0) { $0 + $1.ratePer100k }

@@ -99,12 +99,18 @@ extension ReceiptReader {
 
     /// How far the printed tax is from the official rates. Nil when there isn't enough to check.
     func taxGap(_ draft: ReceiptDraft) -> (cents: Int, fits: Bool)? {
+        guard let result = breakdown(of: draft), let tax = draft.taxCents else { return nil }
+        let cents = max(0, tax - result.expectedHighCents, result.expectedLowCents - tax)
+        return (cents, cents <= result.toleranceCents)
+    }
+
+    /// Nil when something is missing, or the date is past the checked rates.
+    func breakdown(of draft: ReceiptDraft) -> TaxBreakdown? {
         guard let date = draft.date, let place = draft.placeID, let tax = draft.taxCents else { return nil }
         let receipt = Receipt(date: date, placeID: place, lines: draft.items.map { .init(category: $0.category, cents: $0.cents, gallonThousandths: $0.gallonThousandths) },
                               printedTaxCents: tax, isDelivery: draft.isDelivery, printedFeeCents: draft.feeCents)
         guard let result = try? engine.breakdown(of: receipt), result.verdict != .notChecked else { return nil }
-        let cents = max(0, tax - result.expectedHighCents, result.expectedLowCents - tax)
-        return (cents, cents <= result.toleranceCents)
+        return result
     }
 
     func needsReading(_ draft: ReceiptDraft) -> Bool {

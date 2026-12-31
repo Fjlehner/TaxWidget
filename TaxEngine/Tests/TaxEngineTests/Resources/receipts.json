@@ -629,7 +629,7 @@
     "printedTaxCents": 0,
     "expect": {
       "lowCents": 0,
-      "highCents": 530,
+      "highCents": 307,
       "verdict": "uncertain",
       "shares": {},
       "unattributedCents": 0,

@@ -158,7 +158,7 @@ public struct Jurisdiction: Codable, Sendable {
     public let kind: Kind
     public internal(set) var rates: [RatePeriod]
     /// Categories missing here, other than `general`, are treated as unverified.
-    public let categories: [String: [CategoryRule]]
+    public internal(set) var categories: [String: [CategoryRule]]
     /// What the state's list of exemptions says, by date. Nil when a city collects its own tax, so it has its own rules.
     public internal(set) var exemptions: [ExemptionPeriod]?
     /// The city collects its own sales tax instead of the state.
@@ -296,6 +296,7 @@ public struct TaxRules: Codable, Sendable {
     public init(json: Data, statewide: Data? = nil) throws {
         self = try JSONDecoder().decode(TaxRules.self, from: json)
         if let statewide { add(try JSONDecoder().decode(Statewide.self, from: statewide)) }
+        followStateOnSoftware()
         try validate()
         try validateDecisions()
         try validateSeatHistory()

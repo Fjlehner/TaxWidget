@@ -106,6 +106,7 @@ public struct ReceiptReader: Sendable {
             var draft = draft
             useTaxGroups(&draft)
             sortMarijuana(&draft)
+            sortSoftware(&draft)
             return correctTax(draft)
         }
         // Try each part of the city, and prefer one that fits without changing the tax.
@@ -148,6 +149,24 @@ public struct ReceiptReader: Sendable {
         let price = named.reduce(0) { $0 + draft.items[$1].cents }
         guard !named.isEmpty, tax * 100 < price * 14 else { return }
         for i in named { draft.items[i].category = draft.saysMedical ? .medicalMarijuana : .general }
+    }
+
+    /// Some cities tax a downloaded game or app that the state didn't tax before 2027, so the printed tax shows what it is.
+    private func sortSoftware(_ draft: inout ReceiptDraft) {
+        guard !draft.typesAreSettled, !draft.isDelivery, let tax = draft.taxCents, tax > 0, draft.feeCents.isEmpty, taxGap(draft)?.fits == false,
+              draft.items.contains(where: { $0.cents > 0 }), draft.items.allSatisfy({ $0.category == .general }),
+              draft.items.allSatisfy({ Self.isSoftware($0.name) }) || draft.lines.contains(where: Self.isDigitalSale) else { return }
+        var new = draft
+        for i in new.items.indices { new.items[i].category = .downloadedSoftware }
+        // Only when every rule is known. Otherwise almost any small tax would seem to fit.
+        guard let result = breakdown(of: new), result.verdict == .matches else { return }
+        new.typesAreSettled = true
+        draft = new
+    }
+
+    /// Words from game and app stores, and from online receipts for something that wasn't shipped.
+    static func isDigitalSale(_ line: String) -> Bool {
+        line.lowercased().contains(/\b(steam|account name|billing address|app store|google play|playstation|xbox|nintendo|epic games|digital (code|download|purchase)|download(s|ed|able)?)\b/)
     }
 
     static func isMarijuanaAccessory(_ name: String) -> Bool {

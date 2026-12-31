@@ -30,9 +30,15 @@ extension TaxEngine {
         // A change to one kind of item. The general changes reach most items too, so they aren't repeated.
         for category in ItemCategory.allCases where category != .general {
             let result = try compared(category)
+            let isPartial = !result.unverifiedItems.isEmpty
             for c in result.changes where c.cents != 0 && c.reason != nil && !list.contains(where: { $0.id == c.id && $0.from == c.effectiveOn && $0.reason == c.reason }) {
+                // One law can start several taxes at once, such as the state's and a county's. They're shown as one change.
+                if let i = list.firstIndex(where: { $0.from == c.effectiveOn && $0.reason == c.reason }), case .salesTax(let cents, category, _) = list[i].amount {
+                    list[i] = .init(id: list[i].id, name: list[i].name, from: c.effectiveOn, amount: .salesTax(cents: cents + c.cents, on: category, isPartial: isPartial), reason: c.reason)
+                    continue
+                }
                 list.append(.init(id: c.id, name: c.name, from: c.effectiveOn,
-                                  amount: .salesTax(cents: c.cents, on: category, isPartial: !result.unverifiedItems.isEmpty), reason: c.reason))
+                                  amount: .salesTax(cents: c.cents, on: category, isPartial: isPartial), reason: c.reason))
             }
         }
         func isInWindow(_ date: TaxDate) -> Bool { date > start && date <= end }

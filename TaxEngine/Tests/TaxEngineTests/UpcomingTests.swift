@@ -32,7 +32,10 @@ private func general(_ place: String) throws -> [String: Int] {
     #expect(amount("co-tobacco") == .share(was: 56_000, now: 62_000) && amount("co-nicotine") == .share(was: 56_000, now: 62_000))
     #expect(amount(FeeCheck.deliveryID) == .notAnnounced(currentCents: 31, unit: "delivery") && amount(FeeCheck.rideID) == .notAnnounced(currentCents: 36, unit: "ride"))
     let software = try #require(all.first { $0.reason?.decision == "hb26-1223" })
-    if case .salesTax(let cents, .downloadedSoftware, _) = software.amount { #expect(cents == 290) } else { Issue.record("\(software)") }
+    if case .salesTax(let cents, .downloadedSoftware, _) = software.amount { #expect(cents == 290 + 100 + 10) } else { Issue.record("\(software)") }
+    #expect(all.count { $0.reason?.decision == "hb26-1223" } == 1)
+    let larimer = try #require(changes("fort-collins").first { $0.reason?.decision == "hb26-1223" })
+    #expect(larimer.amount == .salesTax(cents: 290 + 105, on: .downloadedSoftware, isPartial: false))
     #expect(software.from == TaxDate("2027-01-01") && all.filter { $0.id.hasPrefix("co-") }.allSatisfy { $0.from == july })
     #expect(all.allSatisfy { $0.reason != nil } && all.map(\.from) == all.map(\.from).sorted())
     let aspen = try changes("aspen")

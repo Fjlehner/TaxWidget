@@ -553,6 +553,13 @@
             "source": "https://www.fortcollins.gov/Business/Sales-Tax/Sales-Tax-FAQs"
           }
         ],
+        "downloadedSoftware": [
+          {
+            "from": "2024-09-04",
+            "treatment": "general",
+            "source": "https://www.fortcollins.gov/files/sharedassets/city/v/1/financial-services/sales-tax/rules-and-regulations-documents/software.pdf"
+          }
+        ],
         "cigarettes": [
           {
             "from": "2008-01-01",
