@@ -36,7 +36,7 @@ private func general(_ place: String) throws -> [String: Int] {
     #expect(all.count { $0.reason?.decision == "hb26-1223" } == 1)
     let larimer = try #require(changes("fort-collins").first { $0.reason?.decision == "hb26-1223" })
     #expect(larimer.amount == .salesTax(cents: 290 + 105, on: .downloadedSoftware, isPartial: false))
-    #expect(software.from == TaxDate("2027-01-01") && all.filter { $0.id.hasPrefix("co-") }.allSatisfy { $0.from == july })
+    #expect(software.from == TaxDate("2027-01-01") && all.filter { $0.id.hasPrefix("co-") && $0.id != FeeCheck.prepaid911ID }.allSatisfy { $0.from == july })
     #expect(all.allSatisfy { $0.reason != nil } && all.map(\.from) == all.map(\.from).sorted())
     let aspen = try changes("aspen")
     #expect(!all.contains { $0.id == "aspen-cigarette" } && aspen.contains { $0.id == "aspen-cigarette" })

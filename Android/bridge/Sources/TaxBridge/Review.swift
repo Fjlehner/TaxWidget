@@ -5,6 +5,8 @@ struct Scan: Encodable { let form: Form, doubts: [Doubt] }
 
 struct Review: Encodable {
     struct Fee: Encodable { let id: String, name: Marked }
+    /// A state charge that can be added by hand, with the amount for one.
+    struct Charge: Encodable { let id: String, name: Marked, cents: Int }
     /// The form again, with any tax the app filled in.
     var form: Form
     var isTaxFromTotal: Bool
@@ -15,6 +17,7 @@ struct Review: Encodable {
     var fuelItems: [Int] = []
     var chargesTitle: Marked
     var fees: [Fee] = []
+    var addableCharges: [Charge] = [], chargesNote: Marked?
     var taxNote: Marked?
     /// Set while the tax is missing and can be estimated.
     var estimateCents: Int?, estimateLabel: String?
@@ -51,9 +54,12 @@ extension Bridge {
         let place = rules.place(form.placeID), hasLocal = !(place?.localFees ?? []).isEmpty
         let showsExcise = form.items.contains { $0.category == .ammunition } || form.feeCents[FeeCheck.exciseID] != nil
         let showsBag = form.items.contains { $0.category == .groceries } || form.feeCents[FeeCheck.bagID] != nil
-        let hasFees = form.isDelivery || form.isRide || showsBag || hasLocal
+        // One stays at zero while its amount is being typed.
+        let listed = (rules.listedCharges ?? []).map(\.id).filter { form.feeCents[$0] != nil }
+        let hasFees = form.isDelivery || form.isRide || showsBag || hasLocal || listed.contains { !FeeCheck.otherChargeIDs.contains($0) }
+        let hasOther = listed.contains(where: FeeCheck.otherChargeIDs.contains)
         var r = Review(form: form, isTaxFromTotal: isFromTotal,
-                       chargesTitle: Marked((showsExcise ? "Taxes" : "Sales tax") + (hasFees ? ", fees and total" : " and total")),
+                       chargesTitle: Marked((showsExcise ? "Taxes" : "Sales tax") + (hasFees ? ", fees" : "") + (hasOther ? ", state charges" : "") + " and total"),
                        canSave: form.receipt != nil && form.subtotalCents != 0)
         if let tax = form.taxCents, let doubt = form.receipt.flatMap({ reader.taxDoubt($0, totalCents: form.totalCents) }) {
             r.problems.append(Marked("The sales tax is \(money(tax)), but the rates for this city and date give \(money(doubt.expectedCents)). "
@@ -76,6 +82,9 @@ extension Bridge {
         if showsExcise { ids.append(FeeCheck.exciseID) }
         if showsBag { ids.append(FeeCheck.bagID) }
         ids += (place?.localFees ?? []).map(\.id)
+        ids += listed
+        r.addableCharges = engine.addableCharges(on: form.date).filter { form.feeCents[$0.id] == nil }.map { .init(id: $0.id, name: Marked($0.name), cents: $0.cents) }
+        if !listed.isEmpty { r.chargesNote = Marked(TaxRules.listedChargeHint) }
         r.fees = ids.map { .init(id: $0, name: Marked(rules.name(of: $0))) }
 
         if isMissing {
@@ -110,7 +119,7 @@ extension Bridge {
     private func fillAmmunitionTax(_ form: inout Form) {
         guard form.feeCents[FeeCheck.exciseID] == nil, let excise = form.date.flatMap(engine.exciseTax), let total = form.totalCents, let tax = form.taxCents else { return }
         let amount = form.items.reduce(0) { $0 + ($1.category == .ammunition ? $1.cents : 0) }
-        let gap = total - form.subtotalCents - tax - form.allFeeCents - form.driverSupportCents
+        let gap = total - form.subtotalCents - tax - form.feeCents.values.reduce(0, +)
         if amount > 0, gap > 0, abs(gap - excise.cents(on: amount)) <= 1 { form.feeCents[FeeCheck.exciseID] = gap }
     }
 

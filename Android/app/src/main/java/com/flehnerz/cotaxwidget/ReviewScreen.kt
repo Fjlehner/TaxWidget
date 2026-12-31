@@ -62,7 +62,10 @@ import java.time.ZoneOffset
     }
 
     val r = review
-    Page("Check the receipt", { TextPill("Cancel", onClick = cancel) }, { TextPill("Done", r?.getBoolean("canSave") == true, true) { save(form) } }) {
+    Page("Check the receipt", { TextPill("Cancel", onClick = cancel) }, { TextPill("Done", r?.getBoolean("canSave") == true, true) {
+        // A charge whose amount was cleared was not paid.
+        save(form.copy().apply { getJSONObject("feeCents").let { fees -> fees.keys().asSequence().toList().filter { fees.optInt(it) == 0 }.forEach(fees::remove) } })
+    } }) {
         if (r == null) return@Page
         val problems = r.getJSONArray("problems")
         Card(AnnotatedString("Please check"), rows = (0 until problems.length()).map { i ->
@@ -112,16 +115,20 @@ import java.time.ZoneOffset
             }
         } + { Action("Add item", R.drawable.ic_add) { edit { optJSONArray("items")?.put(newItem()) ?: put("items", JSONArray().put(newItem())) } } })
 
+        // One that is on screen stays there at zero while its amount is being typed.
+        val addable = r.getJSONArray("addableCharges").objects()
+        val stateCharges = choices.getJSONArray("stateCharges").let { list -> (0 until list.length()).map(list::getString) }
         val fees = r.getJSONArray("fees").objects().map { fee ->
             @Composable {
                 val id = fee.getString("id")
                 Amount(fee.marked("name"), form.optJSONObject("feeCents")?.cents(id), fills) { cents ->
-                    edit { getJSONObject("feeCents").let { if (cents == null || cents == 0) it.remove(id) else it.put(id, cents) } }
+                    edit { getJSONObject("feeCents").let { if (cents != null && cents != 0) it.put(id, cents) else if (id in stateCharges) it.put(id, 0) else it.remove(id) } }
                 }
             }
         }
-        Card(r.marked("chargesTitle"), if (isTaxMissing) null else taxNote, warning,
-            (if (isTaxMissing) emptyList() else listOf(taxRow)) + fees + { Amount(AnnotatedString("Total paid"), form.cents("totalCents"), fills) { edit { put("totalCents", it ?: JSONObject.NULL) } } })
+        val needsTax = !isTaxMissing && taxNote.isNotEmpty()
+        Card(r.marked("chargesTitle"), if (needsTax) taxNote else r.marked("chargesNote"), if (needsTax) warning else look.faint,
+            (if (isTaxMissing) emptyList() else listOf(taxRow)) + fees + listOfNotNull<@Composable () -> Unit>(if (addable.isEmpty()) null else { { Action("Add a state charge", R.drawable.ic_add) { picking = Picking.Charge } } }) + { Amount(AnnotatedString("Total paid"), form.cents("totalCents"), fills) { edit { put("totalCents", it ?: JSONObject.NULL) } } })
         if (r.has("deliveryNote")) Card(footer = r.marked("deliveryNote"), rows = listOf({
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text("This was delivered")
@@ -134,12 +141,16 @@ import java.time.ZoneOffset
     when (val p = picking) {
         Picking.City -> Options(choices.getJSONArray("places").objects(), form.text("placeID"), { picking = null }) { edit { put("placeID", it) }; picking = null }
         is Picking.Type -> Options(choices.getJSONArray("categories").objects(), form.getJSONArray("items").getJSONObject(p.item).getString("category"), { picking = null }) { areTypesChanged = true; edit { getJSONArray("items").getJSONObject(p.item).put("category", it) }; picking = null }
+        Picking.Charge -> Options(review?.getJSONArray("addableCharges")?.objects().orEmpty(), null, { picking = null }) { id ->
+            val cents = review?.getJSONArray("addableCharges")?.objects()?.first { it.getString("id") == id }?.getInt("cents") ?: 0
+            edit { getJSONObject("feeCents").put(id, cents) }; picking = null
+        }
         Picking.Day -> Day(form.text("date"), { picking = null }) { edit { put("date", it) }; picking = null }
         null -> {}
     }
 }
 
-private sealed interface Picking { data object City : Picking; data object Day : Picking; data class Type(val item: Int) : Picking }
+private sealed interface Picking { data object City : Picking; data object Day : Picking; data object Charge : Picking; data class Type(val item: Int) : Picking }
 
 fun newForm(): JSONObject = JSONObject().put("merchant", "").put("items", JSONArray().put(newItem())).put("feeCents", JSONObject()).put("isDelivery", false)
 private fun newItem() = JSONObject().put("name", "").put("cents", 0).put("category", "general")

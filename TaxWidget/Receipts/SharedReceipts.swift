@@ -80,6 +80,7 @@ extension RunningTotal {
             var shares = form.receipt.flatMap { try? taxEngine.breakdown(of: $0).shares } ?? []
             if form.exciseCents > 0 { shares.append(TaxShare(jurisdictionID: FeeCheck.exciseID, name: taxEngine.rules.name(of: FeeCheck.exciseID), kind: .state, cents: form.exciseCents)) }
             if form.driverSupportCents > 0 { shares.append(TaxShare(jurisdictionID: FeeCheck.driverSupportID, name: taxEngine.rules.name(of: FeeCheck.driverSupportID), kind: .state, cents: form.driverSupportCents)) }
+            for id in FeeCheck.otherChargeIDs { if let cents = form.feeCents[id], cents > 0 { shares.append(TaxShare(jurisdictionID: id, name: taxEngine.rules.name(of: id), kind: .state, cents: cents)) } }
             let fuel = form.fuelCharges, fuelFees = fuel.reduce(0) { $0 + ($1.kind == .fee ? $1.cents : 0) }
             shares += fuel.filter { $0.kind != .fee && $0.cents > 0 }.map { TaxShare(jurisdictionID: $0.id, name: $0.name, kind: .state, cents: $0.cents) }
             return total.adding(RunningTotal(receiptCount: 1, totalCents: form.taxAndFeeCents, feeCents: form.allFeeCents + fuelFees, shares: shares))

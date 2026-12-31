@@ -17,7 +17,8 @@ struct ResultView: View {
                     ForEach(taxEngine.stateTaxStarting(after: receipt), id: \.category) { taxStart($0) }
                     whoGotIt(result)
                     let excise = result.fees.filter { $0.id == FeeCheck.exciseID }, support = result.fees.filter { $0.id == FeeCheck.driverSupportID }
-                    let official = result.fees.filter { $0.id != FeeCheck.exciseID && $0.id != FeeCheck.driverSupportID }
+                    let other = result.fees.filter { FeeCheck.otherChargeIDs.contains($0.id) }
+                    let official = result.fees.filter { ![FeeCheck.exciseID, FeeCheck.driverSupportID].contains($0.id) && !FeeCheck.otherChargeIDs.contains($0.id) }
                     if !excise.isEmpty { charges(excise, "Excise tax", "This tax is charged separately from sales tax.", on: receipt) }
                     let hidden = taxEngine.hiddenTaxes(in: receipt)
                     let fuel = saved.form.fuelCharges
@@ -27,6 +28,7 @@ struct ResultView: View {
                     if !named.isEmpty { namedTaxes(named) }
                     if !official.isEmpty { charges(official, "Fees", "Fees are charged separately from sales tax.", on: receipt) }
                     if !support.isEmpty { charges(support, "DSO funding", "The state calls this \"DSO Funding\", paid by ride companies as \"TNC Contributions\". It is charged separately from sales tax.", on: receipt) }
+                    if !other.isEmpty { charges(other, "State charges", "State law calls these a charge or an assessment, not a tax. They are charged separately from sales tax.", on: receipt) }
                     HistorySection(receipt: receipt, year: $year, votesShown: Set((result.fees.map(\.id) + hidden.map(\.tax.id) + fuel.map(\.id)).compactMap { taxEngine.rules.law(behind: $0, on: receipt.date)?.reason.decision } + named.flatMap(\.laws).compactMap(\.reason.decision)))
                     notes(result)
                 case .failure(let error):
@@ -50,7 +52,7 @@ struct ResultView: View {
     private var isEstimated: Bool { saved.form.taxIsEstimated == true }
 
     private var charges: String { chargesLabel(hasExcise: saved.form.exciseCents != 0 || saved.form.fuelCharges.contains { $0.kind != .fee }, hasFees: saved.form.allFeeCents != 0 || saved.form.fuelCharges.contains { $0.kind == .fee },
-                                              hasDriverSupport: saved.form.driverSupportCents != 0) }
+                                              hasDriverSupport: saved.form.driverSupportCents != 0, hasOther: saved.form.otherChargeCents != 0) }
 
     private func summary(_ r: TaxBreakdown) -> some View {
         Section {
@@ -68,6 +70,7 @@ struct ResultView: View {
             if saved.form.exciseCents != 0 { LabeledContent(taxEngine.rules.name(of: FeeCheck.exciseID)) { Text(saved.form.exciseCents.dollars).monospacedDigit() } }
             if saved.form.allFeeCents != 0 { LabeledContent { Text(saved.form.allFeeCents.dollars).monospacedDigit() } label: { Text(marking: "Fees") } }
             if saved.form.driverSupportCents != 0 { LabeledContent(taxEngine.rules.name(of: FeeCheck.driverSupportID)) { Text(saved.form.driverSupportCents.dollars).monospacedDigit() } }
+            if saved.form.otherChargeCents != 0 { LabeledContent("State charges") { Text(saved.form.otherChargeCents.dollars).monospacedDigit() } }
             if let receipt = saved.form.receipt {
                 ForEach(taxEngine.hiddenTaxes(in: receipt), id: \.tax.id) { LabeledContent($0.tax.name, value: $0.tax.jurisdiction == nil ? "Hidden in the price" : "Not counted") }
             }
@@ -141,13 +144,13 @@ struct ResultView: View {
                 } label: {
                     Text(marking: fee.name)
                     switch fee.status {
-                    case .matches: Text("Matches the expected amount")
+                    case .matches: Text("Matches the expected amount" + (fee.basis.map { ": \($0)" } ?? ""))
                     case .higher, .lower: Text("Expected \((fee.expectedCents ?? 0).dollars)")
                     case .notShown: Text("Not on the receipt. The seller may have paid it.")
                     case .notChecked: Text("No amount to check against")
                     }
                 }
-                if let law = taxEngine.rules.law(behind: fee.id) { ChargeLawView(law: law, paidCents: paid(fee, on: receipt)) }
+                if let law = taxEngine.rules.law(behind: fee.id, on: receipt.date) { ChargeLawView(law: law, paidCents: paid(fee, on: receipt)) }
             }
         } header: { Text(marking: title) } footer: { Text(marking: footer) }
     }
@@ -172,7 +175,7 @@ struct ResultView: View {
     /// What the shopper paid because of the charge, with any sales tax added on top of the ammunition tax.
     private func paid(_ fee: FeeCheck, on receipt: Receipt) -> Int {
         guard fee.id == FeeCheck.exciseID, let start = taxEngine.exciseTax(on: receipt.date)?.from.yearsEarlier(1), let before = try? taxEngine.compare(receipt, to: start),
-              let law = taxEngine.rules.law(behind: fee.id)?.reason.decision else { return fee.printedCents ?? 0 }
+              let law = taxEngine.rules.law(behind: fee.id)?.reason.decision else { return taxEngine.centsFromLaw(fee.printedCents ?? 0, for: fee.id, on: receipt.date) }
         return before.paidIncreases(on: receipt)[law] ?? fee.printedCents ?? 0
     }
 
@@ -306,6 +309,9 @@ struct HistorySection: View {
                     let changes = result.deliveryFeeChanges.filter { $0.id == id }, feeCents = changes.reduce(0) { $0 + $1.cents }
                     Text(marking: "The \(changes[0].name) is \(abs(feeCents).dollars) \(feeCents > 0 ? "higher" : "lower") than in \(String(selected)).").font(.headline)
                     rows(changes, paid, salesTax: result.changes)
+                }
+                if let then = receipt.date.yearsEarlier(receipt.date.year - selected) {
+                    ForEach(taxEngine.unconfirmedCharges(on: receipt, since: then), id: \.self) { Text("The \($0) in \(String(selected)) isn't confirmed, so it isn't compared.").foregroundStyle(.secondary) }
                 }
             } else {
                 Text("There are no earlier rates for this place yet.").foregroundStyle(.secondary)

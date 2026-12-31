@@ -39,8 +39,10 @@ struct Form: Codable, Equatable {
     var subtotalCents: Int { items.reduce(0) { $0 + $1.cents } }
     var exciseCents: Int { feeCents[FeeCheck.exciseID] ?? 0 }
     var driverSupportCents: Int { feeCents[FeeCheck.driverSupportID] ?? 0 }
+    /// The paint assessment and the prepaid phone charges, which state law calls neither fees nor taxes.
+    var otherChargeCents: Int { FeeCheck.otherChargeIDs.reduce(0) { $0 + (feeCents[$1] ?? 0) } }
     /// Only charges the government calls fees.
-    var allFeeCents: Int { feeCents.values.reduce(0, +) - exciseCents - driverSupportCents }
+    var allFeeCents: Int { feeCents.values.reduce(0, +) - exciseCents - driverSupportCents - otherChargeCents }
     /// Without the charges in a fuel price. See `Bridge.paid`.
     var listedCents: Int { (taxCents ?? 0) + feeCents.values.reduce(0, +) }
     /// Fuel is taxed by the gallon, so without the gallons the total would leave out what was paid.
@@ -128,8 +130,11 @@ struct Bridge {
 struct Choices: Encodable {
     struct Choice: Encodable { let id: String, name: Marked; var group: String? }
     let places: [Choice], categories: [Choice]
+    /// Charges that can be added by hand.
+    let stateCharges: [String]
     init(_ rules: TaxRules) {
         places = rules.places.sorted { $0.name < $1.name }.map { Choice(id: $0.id, name: Marked($0.name)) }
+        stateCharges = (rules.listedCharges ?? []).map(\.id)
         categories = ItemCategory.common.map { Choice(id: $0.rawValue, name: Marked($0.letteredTitle)) }
             + ItemCategory.otherExemptions.map { Choice(id: $0.rawValue, name: Marked($0.letteredTitle), group: "Other exemptions") }
     }

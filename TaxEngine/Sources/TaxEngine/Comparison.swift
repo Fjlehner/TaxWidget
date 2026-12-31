@@ -162,7 +162,7 @@ extension TaxEngine {
         }
         return TaxComparison(
             earlierDate: earlier, earlierTaxCents: start, currentTaxCents: Self.roundedCents(running),
-            changes: changes, deliveryFeeChanges: deliveryChanges(receipt, since: earlier) + exciseChanges(receipt, since: earlier) + fuelChanges(receipt, since: earlier),
+            changes: changes, deliveryFeeChanges: deliveryChanges(receipt, since: earlier) + exciseChanges(receipt, since: earlier) + fuelChanges(receipt, since: earlier) + listedChanges(receipt, since: earlier),
             unverifiedItems: unverified,
             chargedAsExpected: try breakdown(of: receipt).verdict == .matches,
             fuelCents: Dictionary(uniqueKeysWithValues: fuelCharges(in: receipt).map { ($0.id, $0.cents) }))

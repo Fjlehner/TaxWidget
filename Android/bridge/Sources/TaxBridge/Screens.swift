@@ -44,7 +44,7 @@ struct Screen {
         func add(_ s: TaxShare) { cents[s.jurisdictionID, default: 0] += s.cents; known[s.jurisdictionID] = s }
         for form in forms {
             form.receipt.flatMap { try? engine.breakdown(of: $0) }?.shares.forEach(add)
-            for (id, amount) in [(FeeCheck.exciseID, form.exciseCents), (FeeCheck.driverSupportID, form.driverSupportCents)] where amount > 0 {
+            for (id, amount) in [(FeeCheck.exciseID, form.exciseCents), (FeeCheck.driverSupportID, form.driverSupportCents)] + FeeCheck.otherChargeIDs.map({ ($0, form.feeCents[$0] ?? 0) }) where amount > 0 {
                 add(TaxShare(jurisdictionID: id, name: rules.name(of: id), kind: .state, cents: amount))
             }
             let fuel = bridge.fuel(form)
@@ -53,21 +53,22 @@ struct Screen {
             t.cents += bridge.paid(form)
         }
         t.shares = known.values.map { TaxShare(jurisdictionID: $0.jurisdictionID, name: $0.name, kind: $0.kind, cents: cents[$0.jurisdictionID]!) }.sorted { ($0.cents, $1.name) > ($1.cents, $0.name) }
-        t.label = chargesLabel(hasExcise: cents.keys.contains { $0 == FeeCheck.exciseID || FuelTax.shareIDs.contains($0) }, hasFees: t.feeCents != 0, hasDriverSupport: cents[FeeCheck.driverSupportID] != nil).capitalizedFirst
+        t.label = chargesLabel(hasExcise: cents.keys.contains { $0 == FeeCheck.exciseID || FuelTax.shareIDs.contains($0) }, hasFees: t.feeCents != 0, hasDriverSupport: cents[FeeCheck.driverSupportID] != nil,
+                               hasOther: FeeCheck.otherChargeIDs.contains { cents[$0] != nil }).capitalizedFirst
         return t
     }
 
     func shares(_ t: Total) -> [Share] { t.shares.map(share) + (t.feeCents != 0 ? [Share(name: Marked("Fees"), color: "yellow", cents: t.feeCents, amount: money(t.feeCents))] : []) }
 
-    func chargesLabel(hasExcise: Bool, hasFees: Bool, hasDriverSupport: Bool) -> String {
-        let parts = [hasExcise ? "taxes" : "sales tax"] + (hasFees ? ["fees"] : []) + (hasDriverSupport ? ["DSO funding"] : [])
+    func chargesLabel(hasExcise: Bool, hasFees: Bool, hasDriverSupport: Bool, hasOther: Bool) -> String {
+        let parts = [hasExcise ? "taxes" : "sales tax"] + (hasFees ? ["fees"] : []) + (hasDriverSupport ? ["DSO funding"] : []) + (hasOther ? ["state charges"] : [])
         return parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1] : parts[0]
     }
 
     func share(_ s: TaxShare) -> Share {
         let color = switch s.kind {
         case .state where FuelTax.shareIDs.contains(s.jurisdictionID): s.jurisdictionID == "co-fuel-tax" ? "blue" : s.jurisdictionID == "us-fuel-tax" ? "gray" : "green"
-        case .state: s.jurisdictionID == FeeCheck.exciseID ? "red" : s.jurisdictionID == FeeCheck.driverSupportID ? "brown" : "indigo"
+        case .state: s.jurisdictionID == FeeCheck.exciseID ? "red" : s.jurisdictionID == FeeCheck.driverSupportID || FeeCheck.otherChargeIDs.contains(s.jurisdictionID) ? "brown" : "indigo"
         case .county: "orange"
         case .city: "teal"
         case .specialDistrict: ["rtd": "pink", "pprta": "pink", "scfd": "purple", "football-stadium": "brown", "rfta-aspen": "pink", "aspen-fire": "green",

@@ -47,8 +47,10 @@ struct ReceiptForm: Codable, Equatable {
     var exciseCents: Int { feeCents[FeeCheck.exciseID] ?? 0 }
     /// The per-trip amount for the driver support organization. State law calls it neither a fee nor a tax.
     var driverSupportCents: Int { feeCents[FeeCheck.driverSupportID] ?? 0 }
+    /// The paint assessment and the prepaid phone charges, which state law calls neither fees nor taxes.
+    var otherChargeCents: Int { FeeCheck.otherChargeIDs.reduce(0) { $0 + (feeCents[$1] ?? 0) } }
     /// Only charges the government calls fees.
-    var allFeeCents: Int { feeCents.values.reduce(0, +) - exciseCents - driverSupportCents }
+    var allFeeCents: Int { feeCents.values.reduce(0, +) - exciseCents - driverSupportCents - otherChargeCents }
     /// Everything the shopper paid because of a government.
     var taxAndFeeCents: Int { (taxCents ?? 0) + feeCents.values.reduce(0, +) + fuelCharges.reduce(0) { $0 + $1.cents } }
     /// The charges in the price of any fuel, worked out from the gallons. They are kept apart from `feeCents`, which only has what the receipt lists.

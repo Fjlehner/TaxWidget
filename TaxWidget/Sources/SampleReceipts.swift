@@ -127,6 +127,15 @@ enum SampleReceipts {
             bags.feeCents[FeeCheck.bagID] = 20; bags.totalCents = 80_00 + bags.taxAndFeeCents
             return [try form("Online order", "fort-collins", "2026-12-19", .general, 45_00, delivered: true), ride, bags]
         }
+        // -listedCharges YES adds a rental car, tires, paint and a prepaid phone card.
+        if UserDefaults.standard.bool(forKey: "listedCharges") {
+            return try [("Car rental", "2026-12-20", 120_00, [FeeCheck.vehicleRentalID: 732, FeeCheck.congestionID: 939]), ("Tire shop", "2026-12-21", 400_00, [FeeCheck.wasteTireID: 800]),
+                        ("Paint store", "2026-12-22", 40_00, [FeeCheck.paintID: 115]), ("Corner store", "2026-12-23", 25_00, [FeeCheck.prepaid911ID: 223, FeeCheck.prepaid988ID: 30, FeeCheck.prepaidTDAID: 8])].map {
+                var f = try form($0.0, "fort-collins", $0.1, .general, $0.2)
+                f.feeCents = $0.3; f.taxCents = f.feeCents[FeeCheck.paintID] == nil ? f.taxCents : 342; f.totalCents = $0.2 + f.taxAndFeeCents
+                return f
+            }
+        }
         // -business YES tags half of the usual receipts small business.
         let isMixed = UserDefaults.standard.bool(forKey: "business")
         return try [form("Restaurant", "fort-collins", "2026-11-14", .preparedFood, 64_00),

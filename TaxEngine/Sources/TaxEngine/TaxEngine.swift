@@ -70,13 +70,21 @@ public struct FeeCheck: Sendable, Equatable {
     public static let driverSupportID = "co-driver-support"
     public static let exciseID = "co-firearms-excise"
     public static let bagID = "store-bag"
+    public static let vehicleRentalID = "co-vehicle-rental", congestionID = "co-congestion-impact", wasteTireID = "co-waste-tire", paintID = "co-paint-stewardship"
+    public static let prepaid911ID = "co-prepaid-911", prepaid988ID = "co-prepaid-988", prepaidTDAID = "co-prepaid-tda"
+    /// State law calls these charges or an assessment, neither fees nor taxes.
+    public static let otherChargeIDs = [paintID, prepaid911ID, prepaid988ID, prepaidTDAID]
     /// Part of the price, so it never has an amount on a receipt.
     public static let nicotineID = "co-nicotine"
     public static let names = [exciseID: "Firearms and Ammunition Excise Tax", bagID: "Store bag fee", deliveryID: "Retail Delivery Fee", rideID: "Prearranged Ride Fee",
-                               driverSupportID: "Driver Support Organization (DSO) Funding"]
+                               driverSupportID: "Driver Support Organization (DSO) Funding", vehicleRentalID: "Daily Vehicle Rental Fee", congestionID: "Congestion Impact Fee",
+                               wasteTireID: "Waste Tire Fee", paintID: "Paint Stewardship Assessment", prepaid911ID: "Prepaid Wireless 911 Charge",
+                               prepaid988ID: "Prepaid Wireless 988 Charge", prepaidTDAID: "Prepaid Wireless Telephone Disability Access (TDA) Charge"]
     public let id: String, name: String
     public let expectedCents: Int?, printedCents: Int?
     public let status: Status
+    /// How a matching amount adds up, such as "3 days at $2.44 each".
+    public var basis: String? = nil
 }
 
 public struct TaxBreakdown: Sendable {
@@ -284,6 +292,8 @@ public struct TaxEngine: Sendable {
             if let rates = place.rateOverrides?[id] { j?.rates = rates }
             return j
         }
+        // The Department of Revenue says the paint assessment is part of the taxed price (GIL-16-021).
+        if let cents = receipt.printedFeeCents[FeeCheck.paintID], cents > 0, totals[.general] ?? 0 > 0 { totals[.general, default: 0] += cents }
         // The state doesn't say whether sales tax applies on top of its excise tax, so go by which the receipt fits.
         var taxedExcise: (tax: ExciseTax, cents: Int)?
         if let excise = exciseTax(on: receipt.date), let cents = receipt.printedFeeCents[excise.id], cents > 0, totals[.ammunition] ?? 0 > 0 {
@@ -394,6 +404,7 @@ public struct TaxEngine: Sendable {
            case let each = rules.cents(for: bag, on: receipt.date), each > 0, printed > 0, printed.isMultiple(of: each) {
             result.append(check(FeeCheck.bagID, FeeCheck.names[FeeCheck.bagID]!, printed))
         }
+        result += (rules.listedCharges ?? []).compactMap { self.check($0, on: receipt) }
         let seen = Set(result.map(\.id))
         for id in receipt.printedFeeCents.keys.sorted() where !seen.contains(id) { result.append(check(id, FeeCheck.names[id] ?? id, nil)) }
         return result

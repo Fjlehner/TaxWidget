@@ -4331,6 +4331,81 @@
         "source": "https://leg.colorado.gov/bills/sb20-218"
       },
       "note": "House 44–21, Senate 20–13. Signed by Gov. Jared Polis."
+    },
+    "co-vehicle-rental": {
+      "from": "2009-07-01",
+      "reason": {
+        "title": "Colorado's Daily Vehicle Rental Fee",
+        "authority": "Senate Bill 09-108, passed by the legislature and signed in March 2009",
+        "purpose": "Road safety projects and bridge repair",
+        "source": "https://tax.colorado.gov/motor-vehicle-daily-rental-fee",
+        "decision": "sb09-108"
+      },
+      "note": "It rises with inflation every July. Receipts often call it the Colorado Road Safety Program fee. How each legislator voted is not confirmed."
+    },
+    "co-congestion-impact": {
+      "from": "2025-01-01",
+      "reason": {
+        "title": "Colorado's Congestion Impact Fee on rental cars",
+        "authority": "Senate Bill 24-184, passed by the legislature and signed in May 2024",
+        "purpose": "Rail, transit and easing traffic",
+        "source": "https://tax.colorado.gov/motor-vehicle-daily-rental-fee",
+        "decision": "sb24-184"
+      },
+      "note": "It rises with inflation every July."
+    },
+    "co-waste-tire": {
+      "from": "2026-01-01",
+      "reason": {
+        "title": "the higher Waste Tire Fee",
+        "authority": "Senate Bill 24-123, passed by the legislature and signed in June 2024",
+        "purpose": "Waste tire cleanup and recycling rebates",
+        "source": "https://cdphe.colorado.gov/hm/wastetires",
+        "decision": "sb24-123"
+      },
+      "note": "An older law already charged 50¢ a tire. This one raised it to $2."
+    },
+    "co-paint-stewardship": {
+      "from": "2015-07-01",
+      "reason": {
+        "title": "Colorado's paint stewardship assessment",
+        "authority": "Senate Bill 14-029, passed by the legislature and signed in June 2014",
+        "purpose": "Collecting and recycling leftover paint",
+        "source": "https://www.paintcare.org/fee-increase-in-colorado/",
+        "decision": "sb14-029"
+      },
+      "note": "State law makes stores add it to the price. The money goes to PaintCare, the paint industry's recycling group, and the state approves the amount. How each legislator voted is not confirmed."
+    },
+    "co-prepaid-911": {
+      "reason": {
+        "title": "Colorado's 911 charge on prepaid phone service",
+        "authority": "House Bill 20-1293, passed by the legislature and signed in July 2020",
+        "purpose": "911 service",
+        "source": "https://tax.colorado.gov/prepaid-wireless-charge",
+        "decision": "hb20-1293"
+      },
+      "note": "The Public Utilities Commission sets the amount each year."
+    },
+    "co-prepaid-988": {
+      "reason": {
+        "title": "Colorado's 988 charge on prepaid phone service",
+        "authority": "Senate Bill 21-154, passed by the legislature and signed in June 2021",
+        "purpose": "The 988 crisis hotline",
+        "source": "https://tax.colorado.gov/prepaid-wireless-charge",
+        "decision": "sb21-154"
+      },
+      "note": "A state enterprise sets the amount each year."
+    },
+    "co-prepaid-tda": {
+      "from": "2026-01-01",
+      "reason": {
+        "title": "Colorado's telephone disability access charge on prepaid phone service",
+        "authority": "House Bill 25-1154, passed by the legislature and signed in May 2025",
+        "purpose": "Services for people who are deaf, hard of hearing, deafblind or blind",
+        "source": "https://tax.colorado.gov/prepaid-wireless-charge",
+        "decision": "hb25-1154"
+      },
+      "note": "It replaced a charge of 0.1% of the price."
     }
   },
   "decisions": {
@@ -6497,6 +6572,926 @@
       "yesHundredths": 6000,
       "count": "reported",
       "source": "https://www.fox21news.com/news/local/pueblo-zoo-gets-funding-boost-thanks-to-voters/"
+    },
+    "sb24-184": {
+      "kind": "legislature",
+      "name": "Senate Bill 24-184",
+      "signedBy": "Gov. Jared Polis",
+      "source": "https://leg.colorado.gov/bills/sb24-184",
+      "summary": "Added a congestion impact fee of up to $3 a day on rental cars",
+      "note": "This law was also about planning rail and transit, so a vote on it wasn't only about this charge.",
+      "house": {
+        "date": "2024-05-04",
+        "yes": 41,
+        "no": 18,
+        "source": "https://leg.colorado.gov/bill_votes/11926",
+        "votedYes": [
+          "alex-valdez",
+          "andrew-boesenecker",
+          "barbara-mclachlan",
+          "brianna-titone",
+          "cathy-kipp",
+          "chris-kennedy",
+          "david-ortiz",
+          "elisabeth-epps",
+          "eliza-hamrick",
+          "elizabeth-velasco",
+          "emily-sirota",
+          "iman-jodeh",
+          "jennifer-bacon",
+          "jenny-willford",
+          "judy-amabile",
+          "julia-marvin",
+          "julie-mccluskie",
+          "junie-joseph",
+          "karen-mccormick",
+          "kyle-brown",
+          "leslie-herod",
+          "lorena-garcia",
+          "mandy-lindsay",
+          "manny-rutinel",
+          "marc-snyder",
+          "mary-young",
+          "matthew-martinez",
+          "meg-froelich",
+          "meghan-lukens",
+          "mike-weissman",
+          "monica-duran",
+          "naquetta-ricks",
+          "regina-english",
+          "shannon-bird",
+          "sheila-lieder",
+          "stephanie-vigil",
+          "steven-woodrow",
+          "tammy-story",
+          "tim-hernandez",
+          "tisha-mauro",
+          "william-lindstedt"
+        ],
+        "votedNo": [
+          "anthony-hartsook",
+          "bob-marshall",
+          "brandi-bradley",
+          "don-wilson",
+          "gabe-evans",
+          "jennifer-parenti",
+          "ken-degraaf",
+          "lisa-frizell",
+          "mary-bradfield",
+          "matt-soper",
+          "mike-lynch",
+          "richard-holtorf",
+          "rick-taggart",
+          "ron-weinberg",
+          "ryan-armagost",
+          "scott-bottoms",
+          "stephanie-luck",
+          "ty-winter"
+        ],
+        "excused": [
+          "chad-clifford",
+          "javier-mabrey",
+          "lindsey-daugherty",
+          "marc-catlin",
+          "rod-bockenfeld",
+          "rose-pugliese"
+        ]
+      },
+      "senate": {
+        "date": "2024-04-17",
+        "yes": 23,
+        "no": 12,
+        "source": "https://leg.colorado.gov/bill_votes/11930",
+        "votedYes": [
+          "chris-hansen",
+          "chris-kolker",
+          "dafna-michaelson-jenet",
+          "dylan-roberts",
+          "faith-winter",
+          "james-coleman",
+          "janet-buckner",
+          "janice-marchman",
+          "jeff-bridges",
+          "jessie-danielson",
+          "joann-ginal",
+          "julie-gonzales",
+          "kevin-priola",
+          "kyle-mullica",
+          "lisa-cutter",
+          "nick-hinrichsen",
+          "rachel-zenzinger",
+          "rhonda-fields",
+          "robert-rodriguez",
+          "sonya-jaquez-lewis",
+          "stephen-fenberg",
+          "tom-sullivan",
+          "tony-exum"
+        ],
+        "votedNo": [
+          "barbara-kirkmeyer",
+          "bob-gardner",
+          "byron-pelton",
+          "cleave-simpson",
+          "janice-rich",
+          "jim-smallwood",
+          "kevin-van-winkle",
+          "larry-liston",
+          "mark-baisley",
+          "paul-lundeen",
+          "perry-will",
+          "rod-pelton"
+        ]
+      },
+      "sponsors": {
+        "originalNames": [
+          "Sen. Stephen Fenberg",
+          "Sen. Janice Marchman",
+          "Rep. Julie McCluskie",
+          "Rep. Andrew Boesenecker"
+        ],
+        "original": [
+          "andrew-boesenecker",
+          "janice-marchman",
+          "julie-mccluskie",
+          "stephen-fenberg"
+        ],
+        "later": [
+          "brianna-titone",
+          "cathy-kipp",
+          "chris-hansen",
+          "chris-kolker",
+          "dafna-michaelson-jenet",
+          "dylan-roberts",
+          "elisabeth-epps",
+          "faith-winter",
+          "iman-jodeh",
+          "james-coleman",
+          "jennifer-parenti",
+          "joann-ginal",
+          "julie-gonzales",
+          "junie-joseph",
+          "karen-mccormick",
+          "kevin-priola",
+          "kyle-brown",
+          "lisa-cutter",
+          "mandy-lindsay",
+          "manny-rutinel",
+          "matthew-martinez",
+          "monica-duran",
+          "nick-hinrichsen",
+          "rachel-zenzinger",
+          "rhonda-fields",
+          "sonya-jaquez-lewis",
+          "steven-woodrow",
+          "tammy-story",
+          "tisha-mauro",
+          "william-lindstedt"
+        ],
+        "source": "https://leg.colorado.gov/bill_files/46228/download"
+      },
+      "charge": "A congestion impact fee on rental cars"
+    },
+    "sb24-123": {
+      "kind": "legislature",
+      "name": "Senate Bill 24-123",
+      "signedBy": "Gov. Jared Polis",
+      "source": "https://leg.colorado.gov/bills/sb24-123",
+      "summary": "Allowed higher fees on new tires, which went from 50¢ to $2 each in 2026",
+      "house": {
+        "date": "2024-05-04",
+        "yes": 43,
+        "no": 16,
+        "source": "https://leg.colorado.gov/bill_votes/12368",
+        "votedYes": [
+          "alex-valdez",
+          "andrew-boesenecker",
+          "barbara-mclachlan",
+          "bob-marshall",
+          "brianna-titone",
+          "cathy-kipp",
+          "david-ortiz",
+          "elisabeth-epps",
+          "eliza-hamrick",
+          "elizabeth-velasco",
+          "emily-sirota",
+          "iman-jodeh",
+          "javier-mabrey",
+          "jennifer-bacon",
+          "jennifer-parenti",
+          "jenny-willford",
+          "judy-amabile",
+          "julia-marvin",
+          "julie-mccluskie",
+          "junie-joseph",
+          "karen-mccormick",
+          "kyle-brown",
+          "leslie-herod",
+          "lorena-garcia",
+          "mandy-lindsay",
+          "manny-rutinel",
+          "marc-snyder",
+          "mary-young",
+          "matthew-martinez",
+          "meg-froelich",
+          "meghan-lukens",
+          "mike-weissman",
+          "monica-duran",
+          "naquetta-ricks",
+          "regina-english",
+          "shannon-bird",
+          "sheila-lieder",
+          "stephanie-vigil",
+          "steven-woodrow",
+          "tammy-story",
+          "tim-hernandez",
+          "tisha-mauro",
+          "william-lindstedt"
+        ],
+        "votedNo": [
+          "anthony-hartsook",
+          "brandi-bradley",
+          "don-wilson",
+          "gabe-evans",
+          "ken-degraaf",
+          "lisa-frizell",
+          "marc-catlin",
+          "mary-bradfield",
+          "matt-soper",
+          "mike-lynch",
+          "rick-taggart",
+          "ron-weinberg",
+          "ryan-armagost",
+          "scott-bottoms",
+          "stephanie-luck",
+          "ty-winter"
+        ],
+        "excused": [
+          "chad-clifford",
+          "chris-kennedy",
+          "lindsey-daugherty",
+          "richard-holtorf",
+          "rod-bockenfeld",
+          "rose-pugliese"
+        ]
+      },
+      "senate": {
+        "date": "2024-05-06",
+        "yes": 21,
+        "no": 13,
+        "source": "https://leg.colorado.gov/bill_votes/12367",
+        "votedYes": [
+          "chris-hansen",
+          "chris-kolker",
+          "dafna-michaelson-jenet",
+          "dylan-roberts",
+          "faith-winter",
+          "james-coleman",
+          "janet-buckner",
+          "janice-marchman",
+          "jeff-bridges",
+          "joann-ginal",
+          "kevin-priola",
+          "kyle-mullica",
+          "lisa-cutter",
+          "nick-hinrichsen",
+          "rachel-zenzinger",
+          "rhonda-fields",
+          "robert-rodriguez",
+          "sonya-jaquez-lewis",
+          "stephen-fenberg",
+          "tom-sullivan",
+          "tony-exum"
+        ],
+        "votedNo": [
+          "barbara-kirkmeyer",
+          "bob-gardner",
+          "byron-pelton",
+          "cleave-simpson",
+          "janice-rich",
+          "jim-smallwood",
+          "julie-gonzales",
+          "kevin-van-winkle",
+          "larry-liston",
+          "mark-baisley",
+          "paul-lundeen",
+          "perry-will",
+          "rod-pelton"
+        ],
+        "excused": [
+          "jessie-danielson"
+        ]
+      },
+      "sponsors": {
+        "originalNames": [
+          "Sen. Kevin Priola",
+          "Sen. Chris Hansen",
+          "Rep. Tisha Mauro",
+          "Rep. Meg Froelich"
+        ],
+        "original": [
+          "chris-hansen",
+          "kevin-priola",
+          "meg-froelich",
+          "tisha-mauro"
+        ],
+        "later": [
+          "alex-valdez",
+          "andrew-boesenecker",
+          "barbara-mclachlan",
+          "bob-marshall",
+          "cathy-kipp",
+          "eliza-hamrick",
+          "faith-winter",
+          "iman-jodeh",
+          "judy-amabile",
+          "junie-joseph",
+          "karen-mccormick",
+          "kyle-brown",
+          "lorena-garcia",
+          "mandy-lindsay",
+          "manny-rutinel",
+          "marc-snyder",
+          "monica-duran",
+          "shannon-bird",
+          "sonya-jaquez-lewis",
+          "stephanie-vigil",
+          "tammy-story"
+        ],
+        "source": "https://leg.colorado.gov/bill_files/47872/download"
+      },
+      "charge": "Higher fees on new tires"
+    },
+    "hb20-1293": {
+      "kind": "legislature",
+      "name": "House Bill 20-1293",
+      "signedBy": "Gov. Jared Polis",
+      "source": "https://leg.colorado.gov/bills/hb20-1293",
+      "summary": "Added a statewide 911 surcharge to phone bills, and set a flat 911 charge on prepaid phone service",
+      "house": {
+        "date": "2020-06-05",
+        "yes": 50,
+        "no": 14,
+        "source": "https://leg.colorado.gov/bill_votes/15378",
+        "votedYes": [
+          "adrienne-benavidez",
+          "alec-garnett",
+          "alex-valdez",
+          "barbara-mclachlan",
+          "brianna-buentello",
+          "cathy-kipp",
+          "chris-kennedy",
+          "dafna-michaelson-jenet",
+          "daneya-esgar",
+          "dominique-jackson",
+          "donald-valdez",
+          "dylan-roberts",
+          "edie-hooton",
+          "emily-sirota",
+          "hugh-mckean",
+          "james-coleman",
+          "janet-buckner",
+          "janice-rich",
+          "jennifer-arndt",
+          "jonathan-singer",
+          "jovan-melton",
+          "julie-mccluskie",
+          "kc-becker",
+          "kerry-tipper",
+          "kyle-mullica",
+          "larry-liston",
+          "leslie-herod",
+          "lisa-cutter",
+          "lois-landgraf",
+          "marc-catlin",
+          "marc-snyder",
+          "mary-young",
+          "matt-gray",
+          "matt-soper",
+          "meg-froelich",
+          "mike-weissman",
+          "monica-duran",
+          "perry-will",
+          "richard-holtorf",
+          "rod-pelton",
+          "serena-gonzales-gutierrez",
+          "shannon-bird",
+          "sonya-jaquez-lewis",
+          "steven-woodrow",
+          "susan-lontine",
+          "terri-carver",
+          "tom-sullivan",
+          "tony-exum",
+          "tracy-kraft-tharp",
+          "yadira-caraveo"
+        ],
+        "votedNo": [
+          "colin-larson",
+          "david-williams",
+          "james-wilson",
+          "kevin-van-winkle",
+          "kim-ransom",
+          "lori-saine",
+          "mark-baisley",
+          "patrick-neville",
+          "perry-buck",
+          "richard-champion",
+          "rod-bockenfeld",
+          "shane-sandridge",
+          "steve-humphrey",
+          "tim-geitner"
+        ],
+        "excused": [
+          "brianna-titone"
+        ]
+      },
+      "senate": {
+        "date": "2020-06-10",
+        "yes": 23,
+        "no": 11,
+        "source": "https://leg.colorado.gov/bill_votes/15377",
+        "votedYes": [
+          "angela-williams",
+          "brittany-pettersen",
+          "chris-hansen",
+          "dominick-moreno",
+          "don-coram",
+          "faith-winter",
+          "jack-tate",
+          "jeff-bridges",
+          "jessie-danielson",
+          "joann-ginal",
+          "john-cooke",
+          "julie-gonzales",
+          "kerry-donovan",
+          "kevin-priola",
+          "leroy-garcia",
+          "mike-foote",
+          "nancy-todd",
+          "pete-lee",
+          "rachel-zenzinger",
+          "rhonda-fields",
+          "robert-rodriguez",
+          "stephen-fenberg",
+          "tammy-story"
+        ],
+        "votedNo": [
+          "bob-gardner",
+          "chris-holbert",
+          "dennis-hisey",
+          "jerry-sonnenberg",
+          "jim-smallwood",
+          "larry-crowder",
+          "paul-lundeen",
+          "ray-scott",
+          "rob-woodward",
+          "robert-rankin",
+          "vicki-marble"
+        ],
+        "excused": [
+          "owen-hill"
+        ]
+      },
+      "sponsors": {
+        "originalNames": [
+          "Rep. Julie McCluskie",
+          "Rep. Rod Pelton",
+          "Sen. Don Coram",
+          "Sen. Julie Gonzales"
+        ],
+        "original": [
+          "don-coram",
+          "julie-gonzales",
+          "julie-mccluskie",
+          "rod-pelton"
+        ],
+        "later": [
+          "barbara-mclachlan",
+          "brianna-buentello",
+          "brittany-pettersen",
+          "cathy-kipp",
+          "daneya-esgar",
+          "dominick-moreno",
+          "donald-valdez",
+          "dylan-roberts",
+          "edie-hooton",
+          "faith-winter",
+          "jeff-bridges",
+          "joann-ginal",
+          "marc-snyder",
+          "matt-soper",
+          "meg-froelich",
+          "monica-duran",
+          "nancy-todd",
+          "serena-gonzales-gutierrez",
+          "shannon-bird",
+          "steven-woodrow",
+          "tammy-story",
+          "tony-exum"
+        ],
+        "source": "https://leg.colorado.gov/bill_files/58665/download"
+      },
+      "charge": "A 911 surcharge on phone bills"
+    },
+    "sb21-154": {
+      "kind": "legislature",
+      "name": "Senate Bill 21-154",
+      "signedBy": "Gov. Jared Polis",
+      "source": "https://leg.colorado.gov/bills/sb21-154",
+      "summary": "Added a 988 surcharge to phone bills, up to 30¢ a month",
+      "note": "This law also set up the 988 crisis hotline, so a vote on it wasn't only about the charge.",
+      "house": {
+        "date": "2021-06-03",
+        "yes": 53,
+        "no": 10,
+        "source": "https://leg.colorado.gov/bill_votes/13231",
+        "votedYes": [
+          "adrienne-benavidez",
+          "alec-garnett",
+          "alex-valdez",
+          "andrew-boesenecker",
+          "barbara-mclachlan",
+          "brianna-titone",
+          "cathy-kipp",
+          "chris-kennedy",
+          "colin-larson",
+          "dafna-michaelson-jenet",
+          "daneya-esgar",
+          "david-ortiz",
+          "dominique-jackson",
+          "donald-valdez",
+          "dylan-roberts",
+          "edie-hooton",
+          "emily-sirota",
+          "hugh-mckean",
+          "iman-jodeh",
+          "janice-rich",
+          "jennifer-bacon",
+          "judy-amabile",
+          "julie-mccluskie",
+          "karen-mccormick",
+          "kerry-tipper",
+          "kevin-van-winkle",
+          "kyle-mullica",
+          "leslie-herod",
+          "lindsey-daugherty",
+          "lisa-cutter",
+          "marc-catlin",
+          "mary-bradfield",
+          "mary-young",
+          "matt-gray",
+          "matt-soper",
+          "meg-froelich",
+          "mike-lynch",
+          "mike-weissman",
+          "monica-duran",
+          "naquetta-ricks",
+          "perry-will",
+          "richard-holtorf",
+          "rod-pelton",
+          "ron-hanks",
+          "serena-gonzales-gutierrez",
+          "shannon-bird",
+          "susan-lontine",
+          "tim-geitner",
+          "tom-sullivan",
+          "tony-exum",
+          "tonya-van-beber",
+          "tracey-bernett",
+          "yadira-caraveo"
+        ],
+        "votedNo": [
+          "andres-pico",
+          "david-williams",
+          "kim-ransom",
+          "marc-snyder",
+          "mark-baisley",
+          "patrick-neville",
+          "rod-bockenfeld",
+          "shane-sandridge",
+          "stephanie-luck",
+          "terri-carver"
+        ],
+        "excused": [
+          "dan-woog",
+          "steven-woodrow"
+        ]
+      },
+      "senate": {
+        "date": "2021-05-10",
+        "yes": 35,
+        "no": 0,
+        "source": "https://leg.colorado.gov/bill_votes/13233",
+        "votedYes": [
+          "barbara-kirkmeyer",
+          "bob-gardner",
+          "brittany-pettersen",
+          "chris-hansen",
+          "chris-holbert",
+          "chris-kolker",
+          "cleave-simpson",
+          "dennis-hisey",
+          "dominick-moreno",
+          "don-coram",
+          "faith-winter",
+          "james-coleman",
+          "janet-buckner",
+          "jeff-bridges",
+          "jerry-sonnenberg",
+          "jessie-danielson",
+          "jim-smallwood",
+          "joann-ginal",
+          "john-cooke",
+          "julie-gonzales",
+          "kerry-donovan",
+          "kevin-priola",
+          "larry-liston",
+          "leroy-garcia",
+          "paul-lundeen",
+          "pete-lee",
+          "rachel-zenzinger",
+          "ray-scott",
+          "rhonda-fields",
+          "rob-woodward",
+          "robert-rankin",
+          "robert-rodriguez",
+          "sonya-jaquez-lewis",
+          "stephen-fenberg",
+          "tammy-story"
+        ],
+        "votedNo": []
+      },
+      "sponsors": {
+        "originalNames": [
+          "Sen. Chris Kolker",
+          "Sen. Cleave Simpson",
+          "Rep. Lisa Cutter",
+          "Rep. Matt Soper"
+        ],
+        "original": [
+          "chris-kolker",
+          "cleave-simpson",
+          "lisa-cutter",
+          "matt-soper"
+        ],
+        "later": [
+          "alec-garnett",
+          "alex-valdez",
+          "andrew-boesenecker",
+          "barbara-mclachlan",
+          "bob-gardner",
+          "brianna-titone",
+          "brittany-pettersen",
+          "cathy-kipp",
+          "chris-hansen",
+          "chris-kennedy",
+          "dafna-michaelson-jenet",
+          "daneya-esgar",
+          "david-ortiz",
+          "dennis-hisey",
+          "dominick-moreno",
+          "dominique-jackson",
+          "don-coram",
+          "dylan-roberts",
+          "edie-hooton",
+          "emily-sirota",
+          "faith-winter",
+          "janet-buckner",
+          "jeff-bridges",
+          "jerry-sonnenberg",
+          "jessie-danielson",
+          "jim-smallwood",
+          "joann-ginal",
+          "judy-amabile",
+          "julie-gonzales",
+          "julie-mccluskie",
+          "karen-mccormick",
+          "kevin-priola",
+          "kevin-van-winkle",
+          "kyle-mullica",
+          "leroy-garcia",
+          "leslie-herod",
+          "lindsey-daugherty",
+          "mary-young",
+          "matt-gray",
+          "meg-froelich",
+          "monica-duran",
+          "naquetta-ricks",
+          "perry-will",
+          "pete-lee",
+          "rachel-zenzinger",
+          "ray-scott",
+          "robert-rankin",
+          "serena-gonzales-gutierrez",
+          "shannon-bird",
+          "sonya-jaquez-lewis",
+          "stephen-fenberg",
+          "susan-lontine",
+          "tammy-story",
+          "tom-sullivan",
+          "tony-exum",
+          "tracey-bernett"
+        ],
+        "source": "https://leg.colorado.gov/bill_files/50827/download"
+      },
+      "charge": "A 988 surcharge on phone bills"
+    },
+    "hb25-1154": {
+      "kind": "legislature",
+      "name": "House Bill 25-1154",
+      "signedBy": "Gov. Jared Polis",
+      "source": "https://leg.colorado.gov/bills/hb25-1154",
+      "summary": "Let a new state enterprise set the phone charge for disability access. On prepaid service it went from 0.1% of the price to a flat 8¢",
+      "note": "This law also created a state division for deaf, hard of hearing and deafblind services, so a vote on it wasn't only about this charge.",
+      "house": {
+        "date": "2025-05-01",
+        "yes": 43,
+        "no": 22,
+        "source": "https://leg.colorado.gov/bill_votes/21783",
+        "votedYes": [
+          "alex-valdez",
+          "amy-paschal",
+          "andrew-boesenecker",
+          "bob-marshall",
+          "brianna-titone",
+          "cecelia-espenoza",
+          "chad-clifford",
+          "eliza-hamrick",
+          "elizabeth-velasco",
+          "emily-sirota",
+          "gretchen-rydin",
+          "jacque-phillips",
+          "jamie-jackson",
+          "javier-mabrey",
+          "jennifer-bacon",
+          "jenny-willford",
+          "julie-mccluskie",
+          "junie-joseph",
+          "karen-mccormick",
+          "katie-stewart",
+          "kyle-brown",
+          "lesley-smith",
+          "lindsay-gilchrist",
+          "lisa-feret",
+          "lorena-garcia",
+          "mandy-lindsay",
+          "manny-rutinel",
+          "matthew-martinez",
+          "meg-froelich",
+          "meghan-lukens",
+          "michael-carter",
+          "monica-duran",
+          "naquetta-ricks",
+          "rebekah-stewart",
+          "regina-english",
+          "sean-camacho",
+          "shannon-bird",
+          "sheila-lieder",
+          "steven-woodrow",
+          "tammy-story",
+          "tisha-mauro",
+          "william-lindstedt",
+          "yara-zokaie"
+        ],
+        "votedNo": [
+          "anthony-hartsook",
+          "brandi-bradley",
+          "carlos-barron",
+          "chris-richardson",
+          "dan-woog",
+          "dusty-johnson",
+          "jarvis-caldwell",
+          "ken-degraaf",
+          "larry-don-suckla",
+          "lori-garcia-sander",
+          "mary-bradfield",
+          "matt-soper",
+          "max-brooks",
+          "rebecca-keltie",
+          "rick-taggart",
+          "ron-weinberg",
+          "rose-pugliese",
+          "ryan-armagost",
+          "ryan-gonzalez",
+          "scott-bottoms",
+          "stephanie-luck",
+          "ty-winter"
+        ]
+      },
+      "senate": {
+        "date": "2025-04-29",
+        "yes": 20,
+        "no": 12,
+        "source": "https://leg.colorado.gov/bill_votes/21785",
+        "votedYes": [
+          "cathy-kipp",
+          "dafna-michaelson-jenet",
+          "dylan-roberts",
+          "faith-winter",
+          "iman-jodeh",
+          "james-coleman",
+          "jessie-danielson",
+          "judy-amabile",
+          "julie-gonzales",
+          "katie-wallace",
+          "kyle-mullica",
+          "lindsey-daugherty",
+          "lisa-cutter",
+          "marc-snyder",
+          "matt-ball",
+          "mike-weissman",
+          "nick-hinrichsen",
+          "robert-rodriguez",
+          "tom-sullivan",
+          "tony-exum"
+        ],
+        "votedNo": [
+          "barbara-kirkmeyer",
+          "byron-pelton",
+          "cleave-simpson",
+          "janice-rich",
+          "john-carson",
+          "larry-liston",
+          "lisa-frizell",
+          "marc-catlin",
+          "mark-baisley",
+          "paul-lundeen",
+          "rod-pelton",
+          "scott-bright"
+        ],
+        "excused": [
+          "chris-kolker",
+          "janice-marchman",
+          "jeff-bridges"
+        ]
+      },
+      "sponsors": {
+        "originalNames": [
+          "Rep. Kyle Brown",
+          "Rep. Meg Froelich"
+        ],
+        "original": [
+          "kyle-brown",
+          "meg-froelich"
+        ],
+        "later": [
+          "amy-paschal",
+          "andrew-boesenecker",
+          "bob-marshall",
+          "brianna-titone",
+          "cathy-kipp",
+          "chad-clifford",
+          "chris-kolker",
+          "dafna-michaelson-jenet",
+          "eliza-hamrick",
+          "elizabeth-velasco",
+          "emily-sirota",
+          "faith-winter",
+          "gretchen-rydin",
+          "iman-jodeh",
+          "jacque-phillips",
+          "james-coleman",
+          "jamie-jackson",
+          "javier-mabrey",
+          "jennifer-bacon",
+          "jenny-willford",
+          "jessie-danielson",
+          "judy-amabile",
+          "julie-gonzales",
+          "julie-mccluskie",
+          "junie-joseph",
+          "karen-mccormick",
+          "katie-stewart",
+          "katie-wallace",
+          "kyle-mullica",
+          "lindsey-daugherty",
+          "lisa-cutter",
+          "lorena-garcia",
+          "mandy-lindsay",
+          "manny-rutinel",
+          "matt-ball",
+          "matthew-martinez",
+          "monica-duran",
+          "rebekah-stewart",
+          "regina-english",
+          "sean-camacho",
+          "shannon-bird",
+          "sheila-lieder",
+          "tammy-story",
+          "tisha-mauro",
+          "tony-exum",
+          "yara-zokaie"
+        ],
+        "source": "https://leg.colorado.gov/bill_files/82264/download"
+      },
+      "charge": "A disability access charge on prepaid phone service"
+    },
+    "sb09-108": {
+      "kind": "legislature",
+      "name": "Senate Bill 09-108"
+    },
+    "sb14-029": {
+      "kind": "legislature",
+      "name": "Senate Bill 14-029"
     }
   },
   "legislature": {
@@ -10119,6 +11114,12 @@
         "terms": [
           {
             "year": 2026,
+            "chamber": "senate",
+            "district": 17,
+            "party": "D"
+          },
+          {
+            "year": 2025,
             "chamber": "senate",
             "district": 17,
             "party": "D"
@@ -14229,7 +15230,8 @@
       "purpose": "Road safety projects and bridge repair",
       "source": "https://content.leg.colorado.gov/sites/default/files/digest2009.pdf",
       "signedBy": "Gov. Bill Ritter",
-      "charge": "Vehicle registration surcharges and a rental car fee"
+      "charge": "Vehicle registration surcharges and a rental car fee",
+      "decision": "sb09-108"
     },
     {
       "name": "House Bill 09-1342",
@@ -14288,23 +15290,26 @@
       "charge": "The first taxes on recreational marijuana"
     },
     {
+      "name": "Senate Bill 14-029",
+      "year": 2014,
+      "summary": "Made paint makers run a recycling program, paid for by a charge on every can of paint",
+      "purpose": "Collecting and recycling leftover paint",
+      "source": "https://content.leg.colorado.gov/sites/default/files/digest2014.pdf",
+      "signedBy": "Gov. John Hickenlooper",
+      "decision": "sb14-029",
+      "charge": "A charge on every can of paint"
+    },
+    {
       "decision": "sb17-267",
       "name": "Senate Bill 17-267",
       "year": 2017,
       "purpose": "Schools, health programs, local governments and the state budget"
     },
     {
+      "decision": "hb20-1293",
       "name": "House Bill 20-1293",
       "year": 2020,
-      "summary": "Added a statewide 911 surcharge to phone bills",
-      "purpose": "911 service",
-      "source": "https://leg.colorado.gov/bills/hb20-1293",
-      "signedBy": "Gov. Jared Polis",
-      "houseYes": 50,
-      "houseNo": 14,
-      "senateYes": 23,
-      "senateNo": 11,
-      "charge": "A 911 surcharge on phone bills"
+      "purpose": "911 service"
     },
     {
       "name": "Senate Bill 20-218",
@@ -14327,17 +15332,10 @@
       "ballot": "Proposition EE"
     },
     {
+      "decision": "sb21-154",
       "name": "Senate Bill 21-154",
       "year": 2021,
-      "summary": "Added a 988 surcharge to phone bills, up to 30¢ a month",
-      "purpose": "The 988 crisis hotline",
-      "source": "https://leg.colorado.gov/bills/sb21-154",
-      "signedBy": "Gov. Jared Polis",
-      "houseYes": 53,
-      "houseNo": 10,
-      "senateYes": 35,
-      "senateNo": 0,
-      "charge": "A 988 surcharge on phone bills"
+      "purpose": "The 988 crisis hotline"
     },
     {
       "decision": "sb21-260",
@@ -14365,17 +15363,10 @@
       "charge": "Another fee on fuel"
     },
     {
+      "decision": "sb24-123",
       "name": "Senate Bill 24-123",
       "year": 2024,
-      "summary": "Allowed higher fees on new tires, which went from 50¢ to $2 each in 2026",
-      "purpose": "Waste tire cleanup and recycling rebates",
-      "source": "https://leg.colorado.gov/bills/sb24-123",
-      "signedBy": "Gov. Jared Polis",
-      "houseYes": 43,
-      "houseNo": 16,
-      "senateYes": 21,
-      "senateNo": 13,
-      "charge": "Higher fees on new tires"
+      "purpose": "Waste tire cleanup and recycling rebates"
     },
     {
       "name": "Senate Bill 24-139",
@@ -14391,17 +15382,10 @@
       "charge": "Another 911 fee on phone bills"
     },
     {
+      "decision": "sb24-184",
       "name": "Senate Bill 24-184",
       "year": 2024,
-      "summary": "Added a congestion impact fee of up to $3 a day on rental cars",
-      "purpose": "Rail, transit and easing traffic",
-      "source": "https://leg.colorado.gov/bills/sb24-184",
-      "signedBy": "Gov. Jared Polis",
-      "houseYes": 41,
-      "houseNo": 18,
-      "senateYes": 23,
-      "senateNo": 12,
-      "charge": "A congestion impact fee on rental cars"
+      "purpose": "Rail, transit and easing traffic"
     },
     {
       "decision": "hb24-1349",
@@ -14421,6 +15405,202 @@
       "name": "House Bill 26-1223",
       "year": 2026,
       "purpose": "A new refundable tax credit"
+    }
+  ],
+  "listedCharges": [
+    {
+      "id": "co-vehicle-rental",
+      "unit": "day",
+      "source": "https://tax.colorado.gov/motor-vehicle-daily-rental-fee",
+      "steps": [
+        {
+          "from": "2009-07-01",
+          "cents": [
+            200
+          ]
+        },
+        {
+          "from": "2022-07-01",
+          "cents": [
+            205
+          ]
+        },
+        {
+          "from": "2023-07-01",
+          "cents": [
+            213
+          ]
+        },
+        {
+          "from": "2024-07-01",
+          "cents": [
+            223
+          ]
+        },
+        {
+          "from": "2025-07-01",
+          "cents": [
+            234
+          ]
+        },
+        {
+          "from": "2026-07-01",
+          "cents": [
+            244
+          ]
+        }
+      ],
+      "announcedThrough": "2027-06-30",
+      "startsWithFirstStep": true
+    },
+    {
+      "id": "co-congestion-impact",
+      "unit": "day",
+      "source": "https://tax.colorado.gov/motor-vehicle-daily-rental-fee",
+      "steps": [
+        {
+          "from": "2025-01-01",
+          "cents": [
+            300
+          ]
+        },
+        {
+          "from": "2026-07-01",
+          "cents": [
+            313
+          ]
+        }
+      ],
+      "announcedThrough": "2027-06-30",
+      "startsWithFirstStep": true
+    },
+    {
+      "id": "co-waste-tire",
+      "unit": "new tire",
+      "earlierLawCents": 50,
+      "source": "https://cdphe.colorado.gov/hm/wastetires",
+      "steps": [
+        {
+          "from": "2025-10-01",
+          "cents": [
+            50
+          ]
+        },
+        {
+          "from": "2026-01-01",
+          "cents": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "id": "co-paint-stewardship",
+      "unit": "can",
+      "source": "https://www.paintcare.org/fee-increase-in-colorado/",
+      "steps": [
+        {
+          "from": "2015-07-01",
+          "cents": [
+            35,
+            75,
+            160
+          ]
+        },
+        {
+          "from": "2026-04-01",
+          "cents": [
+            50,
+            115,
+            225
+          ]
+        }
+      ],
+      "startsWithFirstStep": true
+    },
+    {
+      "id": "co-prepaid-911",
+      "unit": "prepaid phone purchase",
+      "source": "https://tax.colorado.gov/prepaid-wireless-charge",
+      "steps": [
+        {
+          "from": "2023-01-01",
+          "cents": [
+            171
+          ]
+        },
+        {
+          "from": "2024-01-01",
+          "cents": [
+            188
+          ]
+        },
+        {
+          "from": "2025-01-01",
+          "cents": [
+            209
+          ]
+        },
+        {
+          "from": "2026-01-01",
+          "cents": [
+            223
+          ]
+        },
+        {
+          "from": "2027-01-01",
+          "cents": [
+            243
+          ]
+        }
+      ],
+      "announcedThrough": "2027-06-30"
+    },
+    {
+      "id": "co-prepaid-988",
+      "unit": "prepaid phone purchase",
+      "source": "https://tax.colorado.gov/prepaid-wireless-charge",
+      "steps": [
+        {
+          "from": "2023-01-01",
+          "cents": [
+            27
+          ]
+        },
+        {
+          "from": "2024-01-01",
+          "cents": [
+            14
+          ]
+        },
+        {
+          "from": "2025-01-01",
+          "cents": [
+            7
+          ]
+        },
+        {
+          "from": "2026-01-01",
+          "cents": [
+            30
+          ]
+        }
+      ],
+      "announcedThrough": "2027-06-30"
+    },
+    {
+      "id": "co-prepaid-tda",
+      "unit": "prepaid phone purchase",
+      "source": "https://tax.colorado.gov/prepaid-wireless-charge",
+      "steps": [
+        {
+          "from": "2026-01-01",
+          "cents": [
+            8
+          ]
+        }
+      ],
+      "announcedThrough": "2027-06-30"
     }
   ]
 }

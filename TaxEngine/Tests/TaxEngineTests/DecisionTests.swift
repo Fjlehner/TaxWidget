@@ -88,7 +88,7 @@ import Testing
     }
     // Left the House after voting for the 2026 law.
     #expect(rules.decisions?["hb26-1223"]?.vote(of: "manny-rutinel") == .yes(.house))
-    #expect(rules.taxLaws.map(\.name) == ["House Bill 26-1223", "House Bill 24-1349", "Senate Bill 24-075", "House Bill 21-1162", "Senate Bill 21-260", "House Bill 20-1427", "Senate Bill 18-088", "Senate Bill 17-267"] && rules.taxLaws.allSatisfy { $0.summary != nil })
+    #expect(rules.taxLaws.map(\.name) == ["House Bill 26-1223", "House Bill 25-1154", "House Bill 24-1349", "Senate Bill 24-075", "Senate Bill 24-184", "Senate Bill 24-123", "House Bill 21-1162", "Senate Bill 21-154", "Senate Bill 21-260", "House Bill 20-1427", "House Bill 20-1293", "Senate Bill 18-088", "Senate Bill 17-267"] && rules.taxLaws.allSatisfy { $0.summary != nil })
 }
 
 @Test func everySeatHasAMemberEveryYear() throws {
@@ -122,11 +122,13 @@ import Testing
 
 @Test func everyStateChargeHasItsLawAndVotes() throws {
     let rules = try TaxRules.colorado()
-    let laws = [FeeCheck.deliveryID: "sb21-260", FeeCheck.rideID: "sb21-260", FeeCheck.bagID: "hb21-1162", FeeCheck.driverSupportID: "sb24-075", FeeCheck.exciseID: "hb24-1349"]
+    let laws = [FeeCheck.deliveryID: "sb21-260", FeeCheck.rideID: "sb21-260", FeeCheck.bagID: "hb21-1162", FeeCheck.driverSupportID: "sb24-075", FeeCheck.exciseID: "hb24-1349",
+                FeeCheck.vehicleRentalID: "sb09-108", FeeCheck.congestionID: "sb24-184", FeeCheck.wasteTireID: "sb24-123", FeeCheck.paintID: "sb14-029",
+                FeeCheck.prepaid911ID: "hb20-1293", FeeCheck.prepaid988ID: "sb21-154", FeeCheck.prepaidTDAID: "hb25-1154"]
     #expect(Set(laws.keys) == Set(FeeCheck.names.keys))
     for (id, law) in laws {
         let reason = try #require(rules.law(behind: id)?.reason)
-        #expect(reason.decision == law && rules.decision(for: reason)?.house != nil)
+        #expect(reason.decision == law && (rules.decision(for: reason)?.house != nil) == !["sb09-108", "sb14-029"].contains(law))
     }
     #expect(rules.law(behind: "centerra-pif") == nil)
     let rides = try #require(rules.decisions?["sb24-075"])

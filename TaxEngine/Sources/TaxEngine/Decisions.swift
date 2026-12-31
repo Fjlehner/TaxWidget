@@ -154,7 +154,10 @@ extension TaxRules {
     public func law(behind chargeID: String, on date: TaxDate? = nil) -> ChargeLaw? {
         if let tax = exciseTaxes?.first(where: { $0.id == chargeID }), let reason = tax.reason { return ChargeLaw(from: tax.from, reason: reason, note: nil, explainedBy: nil) }
         if let tax = hiddenTaxes?.first(where: { $0.id == chargeID }) { return date.map(tax.law) ?? tax.rates.last.map { tax.law(on: $0.from) } }
-        return chargeLaws?[chargeID]
+        let law = chargeLaws?[chargeID]
+        // Before a law raised an older charge, it wasn't behind it.
+        if let date, let from = law?.from, date < from, listedCharge(chargeID)?.earlierLawCents != nil { return nil }
+        return law
     }
 
     func validateDecisions() throws {

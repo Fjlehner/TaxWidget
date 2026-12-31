@@ -20,7 +20,7 @@ extension Screen {
         let isEstimated = form.taxIsEstimated == true, hidden = engine.hiddenTaxes(in: receipt), fuel = bridge.fuel(form), named = engine.namedTaxes(in: receipt)
 
         // The amounts, and whether the sales tax looks right.
-        let label = chargesLabel(hasExcise: form.exciseCents != 0 || fuel.contains { $0.kind != .fee }, hasFees: form.allFeeCents != 0 || fuel.contains { $0.kind == .fee }, hasDriverSupport: form.driverSupportCents != 0)
+        let label = chargesLabel(hasExcise: form.exciseCents != 0 || fuel.contains { $0.kind != .fee }, hasFees: form.allFeeCents != 0 || fuel.contains { $0.kind == .fee }, hasDriverSupport: form.driverSupportCents != 0, hasOther: form.otherChargeCents != 0)
         var top: [Element] = [.stack([.text(placeAndDate(form), "faint"), .text(money(bridge.paid(form)), "big"),
                                       .text(label + (form.totalCents.map { ", out of \(money($0)) paid" } ?? " on \(money(form.subtotalCents))"), "gray")]),
                               .pair(isEstimated ? "Sales tax, estimated" : "Sales tax", money(b.printedTaxCents))]
@@ -28,6 +28,7 @@ extension Screen {
         if form.exciseCents != 0 { top.append(.pair(rules.name(of: FeeCheck.exciseID), money(form.exciseCents))) }
         if form.allFeeCents != 0 { top.append(.pair("Fees", money(form.allFeeCents))) }
         if form.driverSupportCents != 0 { top.append(.pair(rules.name(of: FeeCheck.driverSupportID), money(form.driverSupportCents))) }
+        if form.otherChargeCents != 0 { top.append(.pair("State charges", money(form.otherChargeCents))) }
         top += hidden.map { .pair($0.tax.name, $0.tax.jurisdiction == nil ? "Hidden in the price" : "Not counted") }
         top.append(.iconText(verdict(b, isEstimated: isEstimated), isEstimated ? "unsure" : b.verdict == .matches ? "good" : b.verdict == .higher || b.verdict == .lower ? "off" : "unsure"))
         page.sections.append(Section(top))
@@ -50,12 +51,12 @@ extension Screen {
         func charges(_ title: String, _ footer: String, where include: (FeeCheck) -> Bool) {
             let rows = b.fees.filter(include).map { fee in
                 let detail = switch fee.status {
-                case .matches: "Matches the expected amount"
+                case .matches: "Matches the expected amount" + (fee.basis.map { ": \($0)" } ?? "")
                 case .higher, .lower: "Expected \(money(fee.expectedCents ?? 0))"
                 case .notShown: "Not on the receipt. The seller may have paid it."
                 case .notChecked: "No amount to check against"
                 }
-                return Element.stack([.pair(fee.name, money(fee.printedCents ?? 0), detail: detail)] + (rules.law(behind: fee.id).map { law($0, paidCents: paid(fee, on: receipt)) } ?? []))
+                return Element.stack([.pair(fee.name, money(fee.printedCents ?? 0), detail: detail)] + (rules.law(behind: fee.id, on: receipt.date).map { law($0, paidCents: paid(fee, on: receipt)) } ?? []))
             }
             if !rows.isEmpty { page.sections.append(Section(title, footer: footer, rows)) }
         }
@@ -71,8 +72,9 @@ extension Screen {
                 .stack([.pair(tax.name, money(tax.cents), detail: "\(percent(Double(tax.ratePer100k) / 1000, digits: 2)) of \(money(tax.priceCents)), charged by \(rules.name(of: tax.jurisdictionID))")] + tax.laws.flatMap { law($0, paidCents: 0) })
             }))
         }
-        charges("Fees", "Fees are charged separately from sales tax.") { $0.id != FeeCheck.exciseID && $0.id != FeeCheck.driverSupportID }
+        charges("Fees", "Fees are charged separately from sales tax.") { ![FeeCheck.exciseID, FeeCheck.driverSupportID].contains($0.id) && !FeeCheck.otherChargeIDs.contains($0.id) }
         charges("DSO funding", "The state calls this \"DSO Funding\", paid by ride companies as \"TNC Contributions\". It is charged separately from sales tax.") { $0.id == FeeCheck.driverSupportID }
+        charges("State charges", "State law calls these a charge or an assessment, not a tax. They are charged separately from sales tax.") { FeeCheck.otherChargeIDs.contains($0.id) }
 
         let ids = b.fees.map(\.id) + hidden.map(\.tax.id) + fuel.map(\.id)
         page.sections.append(history(receipt, votesShown: Set(ids.compactMap { rules.law(behind: $0, on: receipt.date)?.reason.decision } + named.flatMap(\.laws).compactMap(\.reason.decision))))
@@ -86,7 +88,7 @@ extension Screen {
     /// What the shopper paid because of the charge, with any sales tax added on top of the ammunition tax.
     private func paid(_ fee: FeeCheck, on receipt: Receipt) -> Int {
         guard fee.id == FeeCheck.exciseID, let start = engine.exciseTax(on: receipt.date)?.from.yearsEarlier(1), let before = try? engine.compare(receipt, to: start),
-              let law = rules.law(behind: fee.id)?.reason.decision else { return fee.printedCents ?? 0 }
+              let law = rules.law(behind: fee.id)?.reason.decision else { return engine.centsFromLaw(fee.printedCents ?? 0, for: fee.id, on: receipt.date) }
         return before.paidIncreases(on: receipt)[law] ?? fee.printedCents ?? 0
     }
 
@@ -175,6 +177,9 @@ extension Screen {
             let changes = result.deliveryFeeChanges.filter { $0.id == id }, cents = changes.reduce(0) { $0 + $1.cents }
             rows.append(.text("The \(changes[0].name) is \(money(abs(cents))) \(cents > 0 ? "higher" : "lower") than in \(year).", "headline"))
             add(changes, salesTax: result.changes)
+        }
+        if let then = receipt.date.yearsEarlier(receipt.date.year - year) {
+            rows += engine.unconfirmedCharges(on: receipt, since: then).map { .text("The \($0) in \(year) isn't confirmed, so it isn't compared.", "gray") }
         }
         return Section("What changed", footer: footer, rows)
     }

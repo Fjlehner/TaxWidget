@@ -64,7 +64,7 @@ private let routes: [(String, [String: String])] = [("home", [:]), ("receipt", [
         for e in elements(screen(samples, params, legislators).page(route)) {
             for part in e.text?.parts ?? [] where !part.struck {
                 var rest = part.text
-                for name in ["Retail Delivery Fee", "Prearranged Ride Fee", "Road Usage Fee", "Bridge and Tunnel Impact Fee", "Fuels Impact Reduction Fee", "Perfluoroalkyl and Polyfluoroalkyl Substances (PFAS) Fee", "Public Improvement Fee", "Retail Sales Fee"] { rest = rest.replacingOccurrences(of: name, with: "") }
+                for name in ["Retail Delivery Fee", "Prearranged Ride Fee", "Road Usage Fee", "Bridge and Tunnel Impact Fee", "Fuels Impact Reduction Fee", "Perfluoroalkyl and Polyfluoroalkyl Substances (PFAS) Fee", "Public Improvement Fee", "Retail Sales Fee", "Daily Vehicle Rental Fee", "Congestion Impact Fee", "Waste Tire Fee"] { rest = rest.replacingOccurrences(of: name, with: "") }
                 #expect(rest.firstMatch(of: /\b[Ff]ees?\b/) == nil, "\(route): \(part.text)")
             }
         }
@@ -282,4 +282,35 @@ private let mixed = [furniture, gas, ammunition].enumerated().map { i, f in var 
     #expect(BackupFile.restore(text, here: []).added.map(\.form) == mixed)
     // Backups made before there were tags still open.
     #expect(BackupFile.restore(try BackupFile.text([Saved(addedAt: 1, form: gas)], settings: [:]).text, here: []).added[0].form.isBusiness == nil)
+}
+
+@Test func chargesOnRentalsTiresPaintAndPrepaidPhones() {
+    let rental = form("Car rental", "2026-12-20", "fort-collins", tax: 9_96, [(120_00, .general)], fees: [FeeCheck.vehicleRentalID: 732, FeeCheck.congestionID: 939])
+    let phone = form("Corner store", "2026-12-23", "fort-collins", tax: 2_08, [(25_00, .general)], fees: [FeeCheck.prepaid911ID: 223, FeeCheck.prepaid988ID: 30, FeeCheck.prepaidTDAID: 8])
+    let old = form("Tire shop", "2026-12-21", "fort-collins", tax: 33_20, [(400_00, .general)], fees: [FeeCheck.wasteTireID: 800])
+    let forms = [rental, phone, old]
+    let first = text(screen(forms, ["index": "0"], legislators).page("receipt")), second = text(screen(forms, ["index": "1"], legislators).page("receipt"))
+    #expect(first.contains("Matches the expected amount: 3 days at $2.44 each") && first.contains("sales tax and ~fees~ taxes") && !first.contains("State charges"))
+    #expect(second.contains("State charges") && second.contains("sales tax and state charges") && !second.contains("~"))
+    #expect(text(screen(forms, ["index": "2", "year": "2020"]).page("receipt")).contains("The Waste Tire Fee in 2020 isn't confirmed, so it isn't compared."))
+    // Home and the report add up to the same total.
+    let total = forms.reduce(0) { $0 + bridge.paid($1) }
+    #expect(elements(screen(forms).page("home")).first { $0.kind == "bar" }!.shares!.reduce(0) { $0 + $1.cents } == total)
+    let lines = screen(forms).page("taxes")!.sections.dropFirst().flatMap(\.rows).map { $0.kind == "stack" ? $0.rows![0] : $0 }.map { ($0.value!.hasPrefix("−") ? -1 : 1) * Int($0.value!.filter(\.isNumber))! }
+    #expect(lines.reduce(0, +) == total)
+}
+
+@Test func stateChargesCanBeAddedByHand() {
+    func review(_ f: Form) -> Review {
+        var request = Request(op: "review")
+        request.form = f
+        return bridge.review(request)
+    }
+    var f = form("Tire shop", "2026-12-21", "fort-collins", tax: 33_20, [(400_00, .general)])
+    var r = review(f)
+    #expect(r.addableCharges.map(\.cents) == [244, 313, 200, 115, 223, 30, 8] && r.fees.isEmpty && r.chargesNote == nil)
+    // Stays on screen while its amount is being typed.
+    f.feeCents[FeeCheck.wasteTireID] = 0
+    r = review(f)
+    #expect(r.fees.map(\.id) == [FeeCheck.wasteTireID] && r.addableCharges.count == 6 && r.chargesNote != nil && words(r.chargesTitle) == "Sales tax, ~fees~ taxes and total")
 }

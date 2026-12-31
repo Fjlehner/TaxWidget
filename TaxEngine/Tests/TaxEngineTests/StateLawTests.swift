@@ -3,10 +3,10 @@ import Testing
 
 @Test func stateLawsSince2008() throws {
     let rules = try TaxRules.colorado(), laws = try #require(rules.stateLaws)
-    #expect(laws.count == 20 && laws.allSatisfy { $0.year >= 2008 } && laws.count { $0.year >= 2018 } == 13)
+    #expect(laws.count == 21 && laws.allSatisfy { $0.year >= 2008 } && laws.count { $0.year >= 2018 } == 13)
     #expect(laws.compactMap(\.ballot) == ["Proposition AA", "Proposition EE", "Proposition KK"])
-    // Only these five have no confirmed final vote.
-    #expect(laws.filter { rules.votes(on: $0) == nil }.map(\.name) == ["Senate Bill 09-108", "House Bill 09-1342", "House Bill 10-1191", "House Bill 10-1192", "House Bill 13-1272"])
+    // Only these six have no confirmed final vote.
+    #expect(laws.filter { rules.votes(on: $0) == nil }.map(\.name) == ["Senate Bill 09-108", "House Bill 09-1342", "House Bill 10-1191", "House Bill 10-1192", "House Bill 13-1272", "Senate Bill 14-029"])
     #expect(laws.allSatisfy { law in rules.votes(on: law).map { $0.house.yes > $0.house.no && $0.house.yes + $0.house.no <= 65 && $0.senate.yes > $0.senate.no && $0.senate.yes + $0.senate.no <= 35 } ?? true })
     // Every law behind a charge in the guide is on the list.
     #expect((rules.stateCharges ?? []).allSatisfy { c in laws.contains { $0.decision == c.decision } })
@@ -17,9 +17,9 @@ import Testing
     #expect(rules.governors == ["Gov. Jared Polis", "Gov. John Hickenlooper", "Gov. Bill Ritter"])
     let terms = ["Gov. Bill Ritter": 2007...2010, "Gov. John Hickenlooper": 2011...2018, "Gov. Jared Polis": 2019...2026]
     #expect(signed.allSatisfy { terms[$0.governor]?.contains($0.year) ?? false })
-    // The 20 laws, plus Senate Bill 18-088, which restored a tax.
-    #expect(Set(signed.map(\.name)) == Set((rules.stateLaws ?? []).map(\.name) + ["Senate Bill 18-088"]) && signed.count == 21)
-    #expect(rules.governors.map { g in signed.count { $0.governor == g } } == [13, 4, 4])
+    // The 21 laws, plus one that restored a tax and one that changed a phone charge.
+    #expect(Set(signed.map(\.name)) == Set((rules.stateLaws ?? []).map(\.name) + ["Senate Bill 18-088", "House Bill 25-1154"]) && signed.count == 23)
+    #expect(rules.governors.map { g in signed.count { $0.governor == g } } == [14, 5, 4])
     #expect(signed.filter(\.hadVoters).map(\.name) == ["House Bill 24-1349", "House Bill 20-1427", "House Bill 13-1318"])
     // A 2011 law that ended a tax earns no thanks.
     #expect(!signed.contains { $0.name == "House Bill 11-1293" })

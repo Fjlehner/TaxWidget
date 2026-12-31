@@ -37,9 +37,12 @@ extension TaxEngine {
         var changed: [Start: [String]] = [:]
         for receipt in receipts {
             for (id, cents) in receipt.printedFeeCents.sorted(by: { $0.key < $1.key }) where cents != 0 {
+                let fromLaw = centsFromLaw(cents, for: id, on: receipt.date)
+                if fromLaw != cents { add(.init(id: id, officialName: nil, charger: FeeCheck.names[id], cents: cents - fromLaw, from: rules.coverageFrom, law: nil), to: &result.older) }
+                guard fromLaw != 0 else { continue }
                 let law = rules.law(behind: id)
                 let center = rules.places.lazy.compactMap { $0.localFees?.first { $0.id == id } }.first
-                let line = PaidByTax.Line(id: id, officialName: FeeCheck.names[id] ?? center?.name ?? id, charger: nil, cents: cents, from: law?.from, law: law)
+                let line = PaidByTax.Line(id: id, officialName: FeeCheck.names[id] ?? center?.name ?? id, charger: nil, cents: fromLaw, from: law?.from, law: law)
                 if law == nil { add(line, to: &result.centers) } else { add(line, to: &result.added) }
             }
             for charge in fuelCharges(in: receipt) where charge.cents != 0 {

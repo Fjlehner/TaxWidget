@@ -100,6 +100,7 @@ public struct ReceiptReader: Sendable {
         var (rows, draft) = readStraightened(boxes)
         readPlace(rows, into: &draft)
         readDate(rows, today: today, into: &draft)
+        splitSharedLines(&draft, today: today)
         findAmmunitionTax(&draft, today: today)
         draft.lines = rows.map(\.text)
         func finish(_ draft: ReceiptDraft) -> ReceiptDraft {
@@ -259,6 +260,7 @@ public struct ReceiptReader: Sendable {
     private func kind(of row: Row, inMarijuanaStore: Bool = false) -> Kind {
         let key = row.key
         func has(_ words: String...) -> Bool { words.contains { key.contains($0) } }
+        if let id = Self.listedCharge(row) { return .fee(id) }
         if has("retaildeliveryfe", "deliveryfeesco") { return .fee(FeeCheck.deliveryID) }
         if has("publicimp") || key.hasPrefix("pif") { return .fee(Self.improvementFeeID) }
         if has("retailsalesfe") || key.hasPrefix("rsf") { return .fee("centerra-rsf") }
@@ -277,6 +279,35 @@ public struct ReceiptReader: Sendable {
         if has("tender", "creditcard", "debit", "visa", "mastercard", "amex", "discover", "payment") { return .payment }
         if has("change", "cashback", "shipping", "yousaved", "giftcard", "authoriz") || ["cash", "credit"].contains(key) { return .ignored }
         return .item
+    }
+
+    /// One line can cover two charges. They are split once the date is known.
+    private static let sharedLines = ["rental-both": [FeeCheck.vehicleRentalID, FeeCheck.congestionID], "phone-both": [FeeCheck.prepaid911ID, FeeCheck.prepaid988ID],
+                                      "phone-all": [FeeCheck.prepaid911ID, FeeCheck.prepaid988ID, FeeCheck.prepaidTDAID]]
+    private static let listedIDs = Set([FeeCheck.vehicleRentalID, FeeCheck.congestionID, FeeCheck.wasteTireID] + FeeCheck.otherChargeIDs + sharedLines.keys)
+
+    /// The state's charges on rental cars, tires, paint and prepaid phone service. A shop's own tire disposal charge isn't one.
+    private static func listedCharge(_ row: Row) -> String? {
+        let key = row.key, words = row.label.lowercased()
+        func has(_ words: String...) -> Bool { words.contains { key.contains($0) } }
+        let isRental = has("roadsafety", "rdsafety", "dailyvehiclerental", "vehicledailyrental"), isCongestion = has("congestion")
+        if isRental || isCongestion { return isRental && isCongestion ? "rental-both" : isRental ? FeeCheck.vehicleRentalID : FeeCheck.congestionID }
+        if has("wastetire", "statetirefe", "coloradotirefe", "cotirefe", "tirerecyclingfe") { return FeeCheck.wasteTireID }
+        if has("paintcare", "paintstewardship", "paintrecyclingfe", "paintassessment") { return FeeCheck.paintID }
+        // Monthly phone bills have a 911 surcharge too, which is a different charge.
+        guard !words.contains("surcharge"), !has("monthly") else { return nil }
+        let is911 = words.contains(/\be?-?911\b/), is988 = words.contains(/\b988\b/), isTDA = has("disabilityaccess") || words.contains(/\btda\b/)
+        guard is911 || is988 || isTDA, isTDA || has("fee", "charge", "chg", "tax", "prepaid", "wireless") || key == "e" || key.isEmpty else { return nil }
+        if is911 && is988 { return isTDA ? "phone-all" : "phone-both" }
+        return is911 ? FeeCheck.prepaid911ID : is988 ? FeeCheck.prepaid988ID : FeeCheck.prepaidTDAID
+    }
+
+    private func splitSharedLines(_ draft: inout ReceiptDraft, today: TaxDate) {
+        for (line, ids) in Self.sharedLines {
+            guard let cents = draft.feeCents.removeValue(forKey: line) else { continue }
+            let parts = engine.split(cents, between: ids, on: draft.date ?? today) ?? [ids[0]: cents]
+            draft.feeCents.merge(parts, uniquingKeysWith: +)
+        }
     }
 
     /// The score when both the items and the totals add up.
@@ -312,7 +343,7 @@ public struct ReceiptReader: Sendable {
             switch kind(of: row) {
             case .fee(let id):
                 draft.feeCents[id, default: 0] += cents
-                if ![FeeCheck.rideID, FeeCheck.driverSupportID, FeeCheck.bagID].contains(id) { reachedTotals = true }
+                if ![FeeCheck.rideID, FeeCheck.driverSupportID, FeeCheck.bagID].contains(id), !Self.listedIDs.contains(id) { reachedTotals = true }
             case .tip: tips += cents
             case .subtotal: subtotal = subtotal ?? cents; reachedTotals = true
             case .tax:
@@ -360,8 +391,9 @@ public struct ReceiptReader: Sendable {
         }
         fees = draft.feeCents.values.reduce(0, +)
         if subtotal == nil, grouped > 0, let total, let tax = draft.taxCents, total - tax - fees - tips == grouped { subtotal = grouped }
-        // Some stores count the bag charge in the subtotal.
-        if let bag = draft.feeCents[FeeCheck.bagID], let whole = subtotal, draft.items.reduce(bag, { $0 + $1.cents }) == whole { subtotal = whole - bag }
+        // Some stores count the bag charge, or the state's charge on each tire or can of paint, in the subtotal.
+        let inside = draft.feeCents.reduce(0) { $0 + ($1.key == FeeCheck.bagID || Self.listedIDs.contains($1.key) ? $1.value : 0) }
+        if inside > 0, let whole = subtotal, draft.items.reduce(inside, { $0 + $1.cents }) == whole { subtotal = whole - inside }
         let totalsAgree = subtotal != nil && total != nil && draft.taxCents.map { [0, tips].contains(total! - subtotal! - $0 - fees) } == true
         if totalsAgree { score += 6 }
         if let subtotal, draft.items.reduce(0, { $0 + $1.cents }) == subtotal { score += 4 }

@@ -42,6 +42,13 @@ public struct TaxDate: Hashable, Comparable, Codable, Sendable, CustomStringConv
         TaxDate(year, month, day + 1) ?? TaxDate(year, month + 1, 1) ?? TaxDate(year + 1, 1, 1)!
     }
 
+    /// True for a date up to this many days before the other, or the same day.
+    func isWithin(days: Int, before other: TaxDate) -> Bool {
+        var day = self
+        for _ in 0...days { if day == other { return true }; day = day.nextDay }
+        return false
+    }
+
     /// The same day in an earlier year. February 29 becomes February 28 when needed.
     public func yearsEarlier(_ years: Int) -> TaxDate? {
         TaxDate(year - years, month, day) ?? TaxDate(year - years, month, day - 1)
@@ -289,6 +296,7 @@ public struct TaxRules: Codable, Sendable {
     public let seatHistory: SeatHistory?
     public let seatRecords: SeatRecords?
     public let stateCharges: [StateCharge]?
+    public let listedCharges: [ListedCharge]?
     /// Laws the legislature passed since 2008 that added or raised a tax or fee on what people buy, drive or pay each month.
     public let stateLaws: [StateLaw]?
     public let priceIndex: PriceIndex?
@@ -302,6 +310,7 @@ public struct TaxRules: Codable, Sendable {
         try validateSeatHistory()
         try validateSeatRecords()
         try validateStateCharges()
+        try validateListedCharges()
         try validateFuelTaxes()
         try validateStateLaws()
         try validatePriceIndex()

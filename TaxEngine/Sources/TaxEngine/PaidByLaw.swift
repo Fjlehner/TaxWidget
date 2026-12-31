@@ -6,7 +6,7 @@ extension TaxEngine {
         func add(_ id: String?, _ cents: Int) {
             if let id, rules.decisions?[id]?.kind == .legislature { paid[id, default: 0] += cents }
         }
-        for (id, cents) in receipt.printedFeeCents where cents > 0 { add(rules.law(behind: id)?.reason.decision, cents) }
+        for (id, cents) in receipt.printedFeeCents where cents > 0 { add(rules.law(behind: id)?.reason.decision, centsFromLaw(cents, for: id, on: receipt.date)) }
         for charge in fuelCharges(in: receipt) { add(rules.law(behind: charge.id)?.reason.decision, charge.cents) }
         let start = place(receipt.placeID)?.coverageFrom ?? rules.coverageFrom
         if let c = try? compare(receipt, to: start), c.chargedAsExpected {

@@ -75,15 +75,16 @@ extension Color {
 }
 
 /// Names what a total covers. "Fees" appears only when there are some.
-func chargesLabel(hasExcise: Bool, hasFees: Bool, hasDriverSupport: Bool) -> String {
-    let parts = [hasExcise ? "taxes" : "sales tax"] + (hasFees ? ["fees"] : []) + (hasDriverSupport ? ["DSO funding"] : [])
+func chargesLabel(hasExcise: Bool, hasFees: Bool, hasDriverSupport: Bool, hasOther: Bool) -> String {
+    let parts = [hasExcise ? "taxes" : "sales tax"] + (hasFees ? ["fees"] : []) + (hasDriverSupport ? ["DSO funding"] : []) + (hasOther ? ["state charges"] : [])
     return parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1] : parts[0]
 }
 
 extension RunningTotal {
     var label: String {
         let text = chargesLabel(hasExcise: shares.contains { $0.jurisdictionID == FeeCheck.exciseID || FuelTax.shareIDs.contains($0.jurisdictionID) }, hasFees: feeCents != 0,
-                                hasDriverSupport: shares.contains { $0.jurisdictionID == FeeCheck.driverSupportID })
+                                hasDriverSupport: shares.contains { $0.jurisdictionID == FeeCheck.driverSupportID },
+                                hasOther: shares.contains { FeeCheck.otherChargeIDs.contains($0.jurisdictionID) })
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 }
@@ -92,7 +93,7 @@ extension TaxShare {
     var color: Color {
         switch kind {
         case .state where jurisdictionID == FeeCheck.exciseID: .red
-        case .state where jurisdictionID == FeeCheck.driverSupportID: .brown
+        case .state where jurisdictionID == FeeCheck.driverSupportID || FeeCheck.otherChargeIDs.contains(jurisdictionID): .brown
         case .state where FuelTax.shareIDs.contains(jurisdictionID): jurisdictionID == "co-fuel-tax" ? .blue : jurisdictionID == "us-fuel-tax" ? .gray : .green
         case .state: .indigo
         case .county: .orange

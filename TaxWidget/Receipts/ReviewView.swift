@@ -23,9 +23,12 @@ struct ReviewView: View {
     private var showsExcise: Bool { form.items.contains { $0.category == .ammunition } || form.feeCents[FeeCheck.exciseID] != nil }
     private var showsBag: Bool { form.items.contains { $0.category == .groceries } || form.feeCents[FeeCheck.bagID] != nil }
     private var chargesTitle: String {
-        let hasFees = form.isDelivery || form.isRide || showsBag || !(place?.localFees ?? []).isEmpty
-        return (showsExcise ? "Taxes" : "Sales tax") + (hasFees ? ", fees and total" : " and total")
+        let hasFees = form.isDelivery || form.isRide || showsBag || !(place?.localFees ?? []).isEmpty || listed.contains { !FeeCheck.otherChargeIDs.contains($0) }
+        let hasOther = listed.contains(where: FeeCheck.otherChargeIDs.contains)
+        return (showsExcise ? "Taxes" : "Sales tax") + (hasFees ? ", fees" : "") + (hasOther ? ", state charges" : "") + " and total"
     }
+    /// Charges on rental cars, tires, paint and prepaid phones that were found or added. One stays at zero while its amount is being typed.
+    private var listed: [String] { (taxEngine.rules.listedCharges ?? []).map(\.id).filter { form.feeCents[$0] != nil } }
 
     private static let cities = taxEngine.rules.places.sorted { $0.name < $1.name }.map { (id: $0.id, name: $0.name) }
     private static let types: [ChoiceButton<ItemCategory>.Group] = [
@@ -102,9 +105,16 @@ struct ReviewView: View {
                     if showsExcise { fee(FeeCheck.exciseID).id(form.feeCents[FeeCheck.exciseID] == nil) }
                     if showsBag { fee(FeeCheck.bagID) }
                     ForEach(place?.localFees ?? [], id: \.id) { fee($0.id) }
+                    ForEach(listed, id: \.self) { fee($0, keepsZero: true) }
+                    Menu("Add a state charge", systemImage: "plus") {
+                        ForEach(taxEngine.addableCharges(on: form.date).filter { form.feeCents[$0.id] == nil }, id: \.id) { charge in
+                            Button(charge.name) { form.feeCents[charge.id] = charge.cents }
+                        }
+                    }
                     HStack { Text("Total paid").accessibilityHidden(true); Spacer(); MoneyField("Total paid", cents: $form.totalCents) }
                 } header: { Text(marking: chargesTitle) } footer: {
                     if form.taxCents == nil && !isTaxMissing { Text("Enter the sales tax to continue. If none was charged, enter 0.").foregroundStyle(.orange) }
+                    else if !listed.isEmpty { Text(TaxRules.listedChargeHint) }
                 }
                 if !form.isRide {
                     Section {
@@ -120,7 +130,7 @@ struct ReviewView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if let cancel { cancel() } else { dismiss() } } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { save(form); dismiss() }.disabled(form.receipt == nil || form.subtotalCents == 0)
+                    Button("Done") { form.feeCents = form.feeCents.filter { $0.value != 0 }; save(form); dismiss() }.disabled(form.receipt == nil || form.subtotalCents == 0)
                 }
             }
         }
@@ -213,16 +223,16 @@ struct ReviewView: View {
         guard form.feeCents[FeeCheck.exciseID] == nil, let date = form.date, let excise = taxEngine.exciseTax(on: date),
               let total = form.totalCents, let tax = form.taxCents else { return }
         let amount = form.items.reduce(0) { $0 + ($1.category == .ammunition ? $1.cents : 0) }
-        let gap = total - form.subtotalCents - tax - form.allFeeCents - form.driverSupportCents
+        let gap = total - form.subtotalCents - tax - form.feeCents.values.reduce(0, +)
         if amount > 0, gap > 0, abs(gap - excise.cents(on: amount)) <= 1 { form.feeCents[FeeCheck.exciseID] = gap }
     }
 
-    private func fee(_ id: String) -> some View {
+    private func fee(_ id: String, keepsZero: Bool = false) -> some View {
         let name = taxEngine.rules.name(of: id)
         return HStack {
             Text(marking: name).accessibilityHidden(true)
             Spacer()
-            MoneyField(name, cents: Binding(get: { form.feeCents[id] ?? 0 }, set: { form.feeCents[id] = $0 == 0 ? nil : $0 }))
+            MoneyField(name, cents: Binding(get: { form.feeCents[id] ?? 0 }, set: { form.feeCents[id] = $0 == 0 && !keepsZero ? nil : $0 }))
         }
     }
 
