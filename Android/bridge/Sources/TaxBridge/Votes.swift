@@ -107,15 +107,15 @@ extension Screen {
 
     /// One of the chosen legislators.
     private func yours(_ l: Legislator, _ d: Decision) -> [Element] {
-        let vote = d.vote(of: l.id)
+        let vote = d.vote(of: l.id), seat = rules.seatSummary(of: l.id, in: l.chamber, on: today), seatRow: [Element] = seat.map { [.text($0, "faint")] } ?? []
         if let vote, let isYes = vote.isYes {
             var note: String?
             if case .yes(let c) = vote, c != l.chamber { note = "Was in the \(c.seatName) then" }
             if case .no(let c) = vote, c != l.chamber { note = "Was in the \(c.seatName) then" }
-            return [panel("Your \(l.chamber == .senate ? "senator" : "representative")", l.title, isYes, role: d.sponsorship(of: l.id)?.words, note: note)]
+            return [panel("Your \(l.chamber == .senate ? "senator" : "representative")", l.title, isYes, role: d.sponsorship(of: l.id)?.words, seat: seat, note: note)]
         }
-        if case .excused = vote { return [.text("\(l.title) was excused from the final vote.", "small")] }
-        return [.text("\(l.title) wasn't in the legislature for this vote.", "small")] + before(l.chamber, l.district, d)
+        if case .excused = vote { return [.text("\(l.title) was excused from the final vote.", "small")] + seatRow }
+        return [.text("\(l.title) wasn't in the legislature for this vote.", "small")] + seatRow + before(l.chamber, l.district, d)
     }
 
     /// Whoever held the seat when the bill passed.
@@ -124,11 +124,12 @@ extension Screen {
         let name = "\(chamber == .senate ? "Sen." : "Rep.") \(then.name)"
         guard let isYes = then.isYes else { return [.text("\(name) held \(chamber.seatName) District \(district) then and was excused from the final vote.", "small")] }
         let lines = rules.seatHistory.flatMap { then.date.year < $0.newDistricts ? "District lines were redrawn for \($0.newDistricts), so this may not have been your district then." : nil }
-        return [panel("Held \(chamber.seatName) District \(district) then", name, isYes, role: then.sponsorship?.words, note: lines)]
+        return [panel("Held \(chamber.seatName) District \(district) then", name, isYes, role: then.sponsorship?.words,
+                      seat: then.id.flatMap { rules.seatSummary(of: $0, in: chamber, on: then.date, isPast: true) }, note: lines)]
     }
 
-    private func panel(_ caption: String, _ name: String, _ isYes: Bool, role: String?, note: String?) -> Element {
-        .panel(isYes: isYes, [.text(caption, "note"), .vote(name, isYes: isYes, style: isYes ? "headline" : "medium")] + (role.map { [.text($0, "smallStrong")] } ?? []) + (note.map { [.text($0, "faint")] } ?? []))
+    private func panel(_ caption: String, _ name: String, _ isYes: Bool, role: String?, seat: String?, note: String?) -> Element {
+        .panel(isYes: isYes, [.text(caption, "note"), .vote(name, isYes: isYes, style: isYes ? "headline" : "medium")] + (role.map { [.text($0, "smallStrong")] } ?? []) + (seat.map { [.text($0, "small")] } ?? []) + (note.map { [.text($0, "faint")] } ?? []))
     }
 
     private func voters(_ d: Decision) -> [Element] {
@@ -178,7 +179,8 @@ extension Screen {
             page.sections.append(Section("Before the \(history.newDistricts) map", footer: "Districts were redrawn for \(history.newDistricts). The old District \(district) covered a different area, so these members may not have represented your home. These lists go back to 2019.",
                                          seat.beforeNewDistricts.map { card($0) }))
         }
-        page.sections.append(Section([.text("The votes on taxes and charges come from the legislature's official records.", "small")]))
+        page.sections.append(Section([.text("The votes on taxes and charges come from the legislature's official records. Election margins come from the Secretary of State's official results since 2018. Appointments come mostly from news reports.", "small"),
+                                      .links([("Election results", "https://www.coloradosos.gov/pubs/elections/Results/Archives.html")])]))
         return page
     }
 

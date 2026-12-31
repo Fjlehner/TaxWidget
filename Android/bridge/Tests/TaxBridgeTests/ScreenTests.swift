@@ -124,6 +124,14 @@ private let routes: [(String, [String: String])] = [("home", [:]), ("receipt", [
     #expect(old.contains("in 2008"))
 }
 
+@Test func voteBoxesShowHowTheyGotTheSeat() {
+    // House District 33's member wasn't in office yet, so the box is about who held the seat for that vote.
+    let page = text(screen(samples, ["index": "2"], ["senator": "23", "representative": "33"]).page("receipt"))
+    #expect(page.contains("Won in 2024 by 73,877 votes over a write-in candidate."))
+    #expect(page.contains("Appointed in 2026. Won in 2026 by"))
+    #expect(page.contains("Held House District 33 then") && page.contains("Won in 2022 by"))
+}
+
 @Test func votesFollowTheChosenSeats() {
     let none = elements(screen(samples, ["index": "2"]).page("receipt"))
     #expect(!none.contains { $0.kind == "panel" })

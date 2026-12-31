@@ -287,6 +287,7 @@ public struct TaxRules: Codable, Sendable {
     public let decisions: [String: Decision]?
     public let legislature: Legislature?
     public let seatHistory: SeatHistory?
+    public let seatRecords: SeatRecords?
     public let stateCharges: [StateCharge]?
     /// Laws the legislature passed since 2008 that added or raised a tax or fee on what people buy, drive or pay each month.
     public let stateLaws: [StateLaw]?
@@ -298,6 +299,7 @@ public struct TaxRules: Codable, Sendable {
         try validate()
         try validateDecisions()
         try validateSeatHistory()
+        try validateSeatRecords()
         try validateStateCharges()
         try validateFuelTaxes()
         try validateStateLaws()

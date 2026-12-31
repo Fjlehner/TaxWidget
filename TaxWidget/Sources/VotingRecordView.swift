@@ -52,7 +52,10 @@ struct VotingRecordView: View {
                         Text("Districts were redrawn for \(String(history.newDistricts)). The old District \(district) covered a different area, so these members may not have represented your home. These lists go back to 2019.")
                     }
                 }
-                Section { Text("The votes on taxes and charges come from the legislature's official records.") }
+                Section {
+                    Text("The votes on taxes and charges come from the legislature's official records. Election margins come from the Secretary of State's official results since 2018. Appointments come mostly from news reports.")
+                    Link("Election results", destination: URL(string: "https://www.coloradosos.gov/pubs/elections/Results/Archives.html")!)
+                }
                 .font(.subheadline)
             }
         }

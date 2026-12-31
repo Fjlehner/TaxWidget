@@ -221,14 +221,18 @@ struct DecisionView: View {
     @ViewBuilder private func yours(_ l: Legislator) -> some View {
         let vote = decision.vote(of: l.id)
         if let isYes = vote?.isYes {
-            panel("Your \(l.chamber == .senate ? "senator" : "representative")", l.title, isYes, role: decision.sponsorship(of: l.id)?.words, note: then(vote, l))
+            panel("Your \(l.chamber == .senate ? "senator" : "representative")", l.title, isYes, role: decision.sponsorship(of: l.id)?.words, seat: seat(l), note: then(vote, l))
         } else if case .excused = vote {
             Text("\(l.title) was excused from the final vote.")
+            if let seat = seat(l) { Text(seat).foregroundStyle(.secondary) }
         } else {
             Text("\(l.title) wasn't in the legislature for this vote.")
+            if let seat = seat(l) { Text(seat).foregroundStyle(.secondary) }
             before(l.chamber, l.district)
         }
     }
+
+    private func seat(_ l: Legislator) -> String? { taxEngine.rules.seatSummary(of: l.id, in: l.chamber, on: MyLegislators.today) }
 
     /// Whoever held the seat when the bill passed.
     @ViewBuilder private func before(_ chamber: Legislator.Chamber, _ district: Int) -> some View {
@@ -236,14 +240,15 @@ struct DecisionView: View {
             let name = "\(chamber == .senate ? "Sen." : "Rep.") \(then.name)"
             let lines = taxEngine.rules.seatHistory.flatMap { then.date.year < $0.newDistricts ? "District lines were redrawn for \(String($0.newDistricts)), so this may not have been your district then." : nil }
             if let isYes = then.isYes {
-                panel("Held \(chamber.seatName) District \(district) then", name, isYes, role: then.sponsorship?.words, note: lines)
+                panel("Held \(chamber.seatName) District \(district) then", name, isYes, role: then.sponsorship?.words,
+                      seat: then.id.flatMap { taxEngine.rules.seatSummary(of: $0, in: chamber, on: then.date, isPast: true) }, note: lines)
             } else {
                 Text("\(name) held \(chamber.seatName) District \(district) then and was excused from the final vote.")
             }
         }
     }
 
-    private func panel(_ caption: String, _ name: String, _ isYes: Bool, role: String?, note: String?) -> some View {
+    private func panel(_ caption: String, _ name: String, _ isYes: Bool, role: String?, seat: String?, note: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(caption).font(.caption).foregroundStyle(.secondary)
             HStack {
@@ -252,6 +257,7 @@ struct DecisionView: View {
                 VoteBadge(isYes: isYes)
             }
             if let role { Text(role).fontWeight(.semibold) }
+            if let seat { Text(seat) }
             if let note { Text(note).foregroundStyle(.secondary) }
         }
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
