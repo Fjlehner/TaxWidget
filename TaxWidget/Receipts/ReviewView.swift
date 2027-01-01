@@ -27,7 +27,7 @@ struct ReviewView: View {
         let hasOther = listed.contains(where: FeeCheck.otherChargeIDs.contains)
         return (showsExcise ? "Taxes" : "Sales tax") + (hasFees ? ", fees" : "") + (hasOther ? ", state charges" : "") + " and total"
     }
-    /// Charges on rental cars, tires, paint and prepaid phones that were found or added. One stays at zero while its amount is being typed.
+    /// Charges on rental cars, tires, paint, bills and registrations that were found or added. One stays at zero while its amount is being typed.
     private var listed: [String] { (taxEngine.rules.listedCharges ?? []).map(\.id).filter { form.feeCents[$0] != nil } }
 
     private static let cities = taxEngine.rules.places.sorted { $0.name < $1.name }.map { (id: $0.id, name: $0.name) }
@@ -107,8 +107,13 @@ struct ReviewView: View {
                     ForEach(place?.localFees ?? [], id: \.id) { fee($0.id) }
                     ForEach(listed, id: \.self) { fee($0, keepsZero: true) }
                     Menu("Add a state charge", systemImage: "plus") {
-                        ForEach(taxEngine.addableCharges(on: form.date).filter { form.feeCents[$0.id] == nil }, id: \.id) { charge in
-                            Button(charge.name) { form.feeCents[charge.id] = charge.cents }
+                        let addable = taxEngine.addableCharges(on: form.date).filter { form.feeCents[$0.id] == nil }
+                        ForEach(addable.map(\.group).reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }, id: \.self) { group in
+                            Menu(group) {
+                                ForEach(addable.filter { $0.group == group }, id: \.id) { charge in
+                                    Button(charge.name) { form.feeCents[charge.id] = charge.cents }
+                                }
+                            }
                         }
                     }
                     HStack { Text("Total paid").accessibilityHidden(true); Spacer(); MoneyField("Total paid", cents: $form.totalCents) }
@@ -130,7 +135,7 @@ struct ReviewView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if let cancel { cancel() } else { dismiss() } } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { form.feeCents = form.feeCents.filter { $0.value != 0 }; save(form); dismiss() }.disabled(form.receipt == nil || form.subtotalCents == 0)
+                    Button("Done") { form.feeCents = form.feeCents.filter { $0.value != 0 }; save(form); dismiss() }.disabled(form.receipt == nil || !form.hasAmounts)
                 }
             }
         }
@@ -212,7 +217,7 @@ struct ReviewView: View {
         case .noDate: form.date != nil
         case .noPlace: form.placeID != nil
         case .noTax: form.taxCents != nil
-        case .noItems: form.subtotalCents > 0
+        case .noItems: form.hasAmounts
         case .noGallons: !form.needsGallons
         default: false
         }

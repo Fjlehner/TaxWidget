@@ -37,5 +37,5 @@ func prepaidPhoneReceipt(_ lines: String) throws {
     let d = try read(place + ["911 model toy car $12.00", "Rule 988 board game $8.00", "Subtotal $20.00", "Sales tax $1.64", "Total $21.64"])
     #expect(d.feeCents.isEmpty && d.items.map(\.cents) == [12_00, 8_00])
     // The monthly surcharge on a phone bill is a different charge.
-    #expect(try read(place + ["Phone plan $50.00", "911 surcharge $0.12", "Total $50.12"]).feeCents.isEmpty)
+    #expect(try read(place + ["Phone plan $50.00", "911 surcharge $0.16", "Total $50.16"]).feeCents == [FeeCheck.line911ID: 16])
 }

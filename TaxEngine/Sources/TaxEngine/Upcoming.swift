@@ -52,10 +52,12 @@ extension TaxEngine {
                 list.append(.init(id: charge.chargeID, name: rules.officialName(of: charge), from: next, amount: .notAnnounced(currentCents: last.totalCents, unit: charge.unit), reason: last.reason))
             }
         }
-        for charge in rules.listedCharges ?? [] where charge.steps[0].cents.count == 1 {
+        for charge in rules.listedCharges ?? [] where !charge.steps.isEmpty && (charge.steps[0].cents.count == 1 || charge.labels != nil) {
+            // Only one size is shown when there are several.
+            let i = charge.usual ?? 0, unit = charge.labels.map { "\($0[i].replacing("lbs", with: "lb")) \(charge.unit)" } ?? charge.unit
             let name = FeeCheck.names[charge.id] ?? charge.id, reason = rules.law(behind: charge.id)?.reason
             for (old, new) in zip(charge.steps, charge.steps.dropFirst()) where isInWindow(new.from) {
-                list.append(.init(id: charge.id, name: name, from: new.from, amount: .each(was: old.cents[0], now: new.cents[0], unit: charge.unit), reason: reason))
+                list.append(.init(id: charge.id, name: name, from: new.from, amount: .each(was: old.cents[i], now: new.cents[i], unit: unit), reason: new.reason ?? reason))
             }
             // The rental car amounts are published every April for July.
             if charge.unit == "day", let next = charge.announcedThrough?.nextDay, isInWindow(next) {

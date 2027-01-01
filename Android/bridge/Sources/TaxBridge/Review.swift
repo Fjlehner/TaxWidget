@@ -6,7 +6,7 @@ struct Scan: Encodable { let form: Form, doubts: [Doubt] }
 struct Review: Encodable {
     struct Fee: Encodable { let id: String, name: Marked }
     /// A state charge that can be added by hand, with the amount for one.
-    struct Charge: Encodable { let id: String, name: Marked, cents: Int }
+    struct Charge: Encodable { let id: String, name: Marked, cents: Int, group: String }
     /// The form again, with any tax the app filled in.
     var form: Form
     var isTaxFromTotal: Bool
@@ -60,7 +60,7 @@ extension Bridge {
         let hasOther = listed.contains(where: FeeCheck.otherChargeIDs.contains)
         var r = Review(form: form, isTaxFromTotal: isFromTotal,
                        chargesTitle: Marked((showsExcise ? "Taxes" : "Sales tax") + (hasFees ? ", fees" : "") + (hasOther ? ", state charges" : "") + " and total"),
-                       canSave: form.receipt != nil && form.subtotalCents != 0)
+                       canSave: form.receipt != nil && form.hasAmounts)
         if let tax = form.taxCents, let doubt = form.receipt.flatMap({ reader.taxDoubt($0, totalCents: form.totalCents) }) {
             r.problems.append(Marked("The sales tax is \(money(tax)), but the rates for this city and date give \(money(doubt.expectedCents)). "
                 + (doubt.looksMisread ? "A digit may have been misread, so compare it with the receipt." : "Compare the tax, city, prices and item types with the receipt.")))
@@ -83,7 +83,7 @@ extension Bridge {
         if showsBag { ids.append(FeeCheck.bagID) }
         ids += (place?.localFees ?? []).map(\.id)
         ids += listed
-        r.addableCharges = engine.addableCharges(on: form.date).filter { form.feeCents[$0.id] == nil }.map { .init(id: $0.id, name: Marked($0.name), cents: $0.cents) }
+        r.addableCharges = engine.addableCharges(on: form.date).filter { form.feeCents[$0.id] == nil }.map { .init(id: $0.id, name: Marked($0.name), cents: $0.cents, group: $0.group) }
         if !listed.isEmpty { r.chargesNote = Marked(TaxRules.listedChargeHint) }
         r.fees = ids.map { .init(id: $0, name: Marked(rules.name(of: $0))) }
 
@@ -129,7 +129,7 @@ extension Bridge {
         case "noDate": form.date != nil
         case "noPlace": form.placeID != nil
         case "noTax": form.taxCents != nil
-        case "noItems": form.subtotalCents > 0
+        case "noItems": form.hasAmounts
         case "noGallons": !form.needsGallons
         default: false
         }

@@ -4406,6 +4406,131 @@
         "decision": "hb25-1154"
       },
       "note": "It replaced a charge of 0.1% of the price."
+    },
+    "co-911-surcharge": {
+      "from": "2021-01-01",
+      "reason": {
+        "title": "Colorado's statewide 911 surcharge on phone bills",
+        "authority": "House Bill 20-1293, passed by the legislature and signed in July 2020",
+        "purpose": "911 service",
+        "source": "https://puc.colorado.gov/telecom-surcharges-consumer-information",
+        "decision": "hb20-1293"
+      },
+      "note": "The Public Utilities Commission sets the amount each year."
+    },
+    "co-988-surcharge": {
+      "reason": {
+        "title": "Colorado's 988 surcharge on phone bills",
+        "authority": "Senate Bill 21-154, passed by the legislature and signed in June 2021",
+        "purpose": "The 988 crisis hotline",
+        "source": "https://puc.colorado.gov/telecom-surcharges-consumer-information",
+        "decision": "sb21-154"
+      },
+      "note": "A state enterprise sets the amount each year, up to 30¢ a month."
+    },
+    "co-tda-surcharge": {
+      "from": "2025-06-30",
+      "reason": {
+        "title": "Colorado's telephone disability access surcharge on phone bills",
+        "authority": "House Bill 25-1154, passed by the legislature and signed in May 2025",
+        "purpose": "Services for people who are deaf, hard of hearing, deafblind or blind",
+        "source": "https://puc.colorado.gov/telecom-surcharges-consumer-information",
+        "decision": "hb25-1154"
+      },
+      "note": "It replaced an older relay service surcharge, whose amount isn't confirmed."
+    },
+    "local-911": {
+      "reason": {
+        "title": "your local 911 charge",
+        "authority": "your local 911 authority, under state law (C.R.S. 29-11-102)",
+        "purpose": "Local 911 centers",
+        "source": "https://puc.colorado.gov/telecom-surcharges-consumer-information"
+      },
+      "note": "Each authority sets its own amount. It dates from before 2008, so the votes on it are not confirmed."
+    },
+    "co-energy-assistance": {
+      "from": "2021-10-01",
+      "reason": {
+        "title": "Colorado's energy assistance charge on electric and gas bills",
+        "authority": "House Bill 21-1105, passed by the legislature and signed in July 2021",
+        "purpose": "Help with energy bills for people with low incomes",
+        "source": "https://leg.colorado.gov/bills/hb21-1105",
+        "decision": "hb21-1105"
+      },
+      "note": "It rises with inflation every October. You can opt out by contacting your utility."
+    },
+    "co-ownership-tax": {
+      "reason": {
+        "title": "Colorado's Specific Ownership Tax on vehicles",
+        "authority": "state law (C.R.S. 42-3-107)",
+        "purpose": "Local governments and schools, in place of property tax on the vehicle",
+        "source": "https://dmv.colorado.gov/taxes-and-fees"
+      },
+      "note": "It goes by the vehicle's price when new and its age, so the app can't check the amount. It dates from before 2008, so the votes on it are not confirmed."
+    },
+    "co-road-safety": {
+      "from": "2009-07-01",
+      "reason": {
+        "title": "Colorado's Road Safety Surcharge on vehicle registrations",
+        "authority": "Senate Bill 09-108, passed by the legislature and signed in March 2009",
+        "purpose": "Road safety projects",
+        "source": "https://content.leg.colorado.gov/sites/default/files/digest2009.pdf",
+        "decision": "sb09-108"
+      },
+      "note": "A 2025 law, Senate Bill 25-258, cut it by $3.70 for registrations from September 2025 through August 2027. That passed the House 59–6 and the Senate 35–0. How each legislator voted in 2009 is not confirmed."
+    },
+    "co-bridge-safety": {
+      "from": "2009-07-01",
+      "reason": {
+        "title": "Colorado's Bridge Safety Surcharge on vehicle registrations",
+        "authority": "Senate Bill 09-108, passed by the legislature and signed in March 2009",
+        "purpose": "Bridge repair",
+        "source": "https://content.leg.colorado.gov/sites/default/files/digest2009.pdf",
+        "decision": "sb09-108"
+      },
+      "note": "How each legislator voted is not confirmed."
+    },
+    "co-ev-fee": {
+      "from": "2014-01-01",
+      "reason": {
+        "title": "Colorado's registration fee on plug-in electric vehicles",
+        "authority": "House Bill 13-1110, passed by the legislature and signed in May 2013",
+        "purpose": "Roads, and grants for electric vehicle chargers",
+        "source": "https://content.leg.colorado.gov/sites/default/files/digest2013.pdf",
+        "decision": "hb13-1110"
+      },
+      "note": "It began at $50. Senate Bill 21-260 made it rise with inflation every July. How each legislator voted in 2013 is not confirmed."
+    },
+    "co-ev-road-usage": {
+      "from": "2022-07-01",
+      "reason": {
+        "title": "Colorado's road usage fee on electric vehicles",
+        "authority": "Senate Bill 21-260, passed by the legislature and signed in June 2021",
+        "purpose": "Roads, in place of the gas tax these vehicles do not pay",
+        "source": "https://dmv.colorado.gov/taxes-and-fees",
+        "decision": "sb21-260"
+      },
+      "note": "The law raises it every July, to $96 for battery electric vehicles and $27 for plug-in hybrids by 2031."
+    },
+    "co-wild-pass": {
+      "from": "2023-01-01",
+      "reason": {
+        "title": "the Keep Colorado Wild Pass",
+        "authority": "Senate Bill 21-249, passed by the legislature and signed in June 2021",
+        "purpose": "State parks, search and rescue, and wildlife",
+        "source": "https://cpw.state.co.us/keep-colorado-wild-pass",
+        "decision": "sb21-249"
+      },
+      "note": "You can decline it when you register, or ask for a refund within 60 days."
+    },
+    "co-registration-other": {
+      "reason": {
+        "title": "the other charges on a vehicle registration",
+        "authority": "state law (C.R.S. 42-3-304 and others)",
+        "purpose": "Roads, license plates, emissions programs, emergency medical services and the county clerk",
+        "source": "https://dmv.colorado.gov/taxes-and-fees"
+      },
+      "note": "This adds up the weight, age, clerk, plate, emissions and similar charges. It dates from before 2008, so the votes on it are not confirmed."
     }
   },
   "decisions": {
@@ -7492,6 +7617,380 @@
     "sb14-029": {
       "kind": "legislature",
       "name": "Senate Bill 14-029"
+    },
+    "hb21-1105": {
+      "kind": "legislature",
+      "name": "House Bill 21-1105",
+      "signedBy": "Gov. Jared Polis",
+      "source": "https://leg.colorado.gov/bills/hb21-1105",
+      "summary": "Added a monthly energy assistance charge to electric and gas bills. It went from 50¢ to 86¢ for each",
+      "house": {
+        "date": "2021-06-07",
+        "yes": 41,
+        "no": 23,
+        "source": "https://leg.colorado.gov/bill_votes/14547",
+        "votedYes": [
+          "adrienne-benavidez",
+          "alec-garnett",
+          "alex-valdez",
+          "andrew-boesenecker",
+          "barbara-mclachlan",
+          "brianna-titone",
+          "cathy-kipp",
+          "chris-kennedy",
+          "dafna-michaelson-jenet",
+          "daneya-esgar",
+          "david-ortiz",
+          "dominique-jackson",
+          "donald-valdez",
+          "dylan-roberts",
+          "edie-hooton",
+          "emily-sirota",
+          "iman-jodeh",
+          "jennifer-bacon",
+          "judy-amabile",
+          "julie-mccluskie",
+          "karen-mccormick",
+          "kerry-tipper",
+          "kyle-mullica",
+          "leslie-herod",
+          "lindsey-daugherty",
+          "lisa-cutter",
+          "marc-snyder",
+          "mary-young",
+          "matt-gray",
+          "meg-froelich",
+          "mike-weissman",
+          "monica-duran",
+          "naquetta-ricks",
+          "serena-gonzales-gutierrez",
+          "shannon-bird",
+          "steven-woodrow",
+          "susan-lontine",
+          "tom-sullivan",
+          "tony-exum",
+          "tracey-bernett",
+          "yadira-caraveo"
+        ],
+        "votedNo": [
+          "andres-pico",
+          "colin-larson",
+          "dan-woog",
+          "david-williams",
+          "hugh-mckean",
+          "janice-rich",
+          "kevin-van-winkle",
+          "kim-ransom",
+          "marc-catlin",
+          "mark-baisley",
+          "mary-bradfield",
+          "matt-soper",
+          "mike-lynch",
+          "patrick-neville",
+          "perry-will",
+          "richard-holtorf",
+          "rod-bockenfeld",
+          "rod-pelton",
+          "ron-hanks",
+          "shane-sandridge",
+          "terri-carver",
+          "tim-geitner",
+          "tonya-van-beber"
+        ],
+        "excused": [
+          "stephanie-luck"
+        ]
+      },
+      "senate": {
+        "date": "2021-06-01",
+        "yes": 21,
+        "no": 14,
+        "source": "https://leg.colorado.gov/bill_votes/14548",
+        "votedYes": [
+          "brittany-pettersen",
+          "chris-hansen",
+          "chris-kolker",
+          "dominick-moreno",
+          "faith-winter",
+          "james-coleman",
+          "janet-buckner",
+          "jeff-bridges",
+          "jessie-danielson",
+          "joann-ginal",
+          "julie-gonzales",
+          "kerry-donovan",
+          "kevin-priola",
+          "leroy-garcia",
+          "pete-lee",
+          "rachel-zenzinger",
+          "rhonda-fields",
+          "robert-rodriguez",
+          "sonya-jaquez-lewis",
+          "stephen-fenberg",
+          "tammy-story"
+        ],
+        "votedNo": [
+          "barbara-kirkmeyer",
+          "bob-gardner",
+          "chris-holbert",
+          "cleave-simpson",
+          "dennis-hisey",
+          "don-coram",
+          "jerry-sonnenberg",
+          "jim-smallwood",
+          "john-cooke",
+          "larry-liston",
+          "paul-lundeen",
+          "ray-scott",
+          "rob-woodward",
+          "robert-rankin"
+        ]
+      },
+      "sponsors": {
+        "originalNames": [
+          "Rep. Chris Kennedy",
+          "Sen. Chris Hansen"
+        ],
+        "original": [
+          "chris-hansen",
+          "chris-kennedy"
+        ],
+        "later": [
+          "alex-valdez",
+          "andrew-boesenecker",
+          "brianna-titone",
+          "brittany-pettersen",
+          "cathy-kipp",
+          "chris-kolker",
+          "dafna-michaelson-jenet",
+          "dominick-moreno",
+          "dominique-jackson",
+          "donald-valdez",
+          "edie-hooton",
+          "faith-winter",
+          "iman-jodeh",
+          "janet-buckner",
+          "jeff-bridges",
+          "jennifer-bacon",
+          "joann-ginal",
+          "judy-amabile",
+          "julie-mccluskie",
+          "karen-mccormick",
+          "kevin-priola",
+          "kyle-mullica",
+          "lisa-cutter",
+          "meg-froelich",
+          "monica-duran",
+          "pete-lee",
+          "shannon-bird",
+          "steven-woodrow",
+          "tom-sullivan",
+          "tony-exum",
+          "tracey-bernett"
+        ],
+        "source": "https://leg.colorado.gov/bill_files/55265/download"
+      },
+      "charge": "An energy assistance charge on electric and gas bills"
+    },
+    "sb21-249": {
+      "kind": "legislature",
+      "name": "Senate Bill 21-249",
+      "signedBy": "Gov. Jared Polis",
+      "source": "https://leg.colorado.gov/bills/sb21-249",
+      "summary": "Added a state parks pass, now $29, to vehicle registrations unless the owner declines it",
+      "note": "Owners can decline the pass, so it isn't required.",
+      "house": {
+        "date": "2021-06-03",
+        "yes": 46,
+        "no": 17,
+        "source": "https://leg.colorado.gov/bill_votes/14401",
+        "votedYes": [
+          "adrienne-benavidez",
+          "alec-garnett",
+          "alex-valdez",
+          "andrew-boesenecker",
+          "barbara-mclachlan",
+          "brianna-titone",
+          "cathy-kipp",
+          "chris-kennedy",
+          "colin-larson",
+          "dafna-michaelson-jenet",
+          "daneya-esgar",
+          "david-ortiz",
+          "dominique-jackson",
+          "donald-valdez",
+          "dylan-roberts",
+          "edie-hooton",
+          "emily-sirota",
+          "hugh-mckean",
+          "iman-jodeh",
+          "jennifer-bacon",
+          "judy-amabile",
+          "julie-mccluskie",
+          "karen-mccormick",
+          "kerry-tipper",
+          "kyle-mullica",
+          "leslie-herod",
+          "lindsey-daugherty",
+          "lisa-cutter",
+          "marc-snyder",
+          "mary-bradfield",
+          "mary-young",
+          "matt-gray",
+          "matt-soper",
+          "meg-froelich",
+          "mike-lynch",
+          "mike-weissman",
+          "monica-duran",
+          "naquetta-ricks",
+          "perry-will",
+          "serena-gonzales-gutierrez",
+          "shannon-bird",
+          "susan-lontine",
+          "tom-sullivan",
+          "tony-exum",
+          "tracey-bernett",
+          "yadira-caraveo"
+        ],
+        "votedNo": [
+          "andres-pico",
+          "david-williams",
+          "janice-rich",
+          "kevin-van-winkle",
+          "kim-ransom",
+          "marc-catlin",
+          "mark-baisley",
+          "patrick-neville",
+          "richard-holtorf",
+          "rod-bockenfeld",
+          "rod-pelton",
+          "ron-hanks",
+          "shane-sandridge",
+          "stephanie-luck",
+          "terri-carver",
+          "tim-geitner",
+          "tonya-van-beber"
+        ],
+        "excused": [
+          "dan-woog",
+          "steven-woodrow"
+        ]
+      },
+      "senate": {
+        "date": "2021-06-03",
+        "yes": 29,
+        "no": 5,
+        "source": "https://leg.colorado.gov/bill_votes/14403",
+        "votedYes": [
+          "barbara-kirkmeyer",
+          "brittany-pettersen",
+          "chris-hansen",
+          "chris-holbert",
+          "chris-kolker",
+          "cleave-simpson",
+          "dennis-hisey",
+          "dominick-moreno",
+          "faith-winter",
+          "james-coleman",
+          "janet-buckner",
+          "jeff-bridges",
+          "jessie-danielson",
+          "jim-smallwood",
+          "joann-ginal",
+          "julie-gonzales",
+          "kerry-donovan",
+          "kevin-priola",
+          "leroy-garcia",
+          "paul-lundeen",
+          "pete-lee",
+          "rachel-zenzinger",
+          "ray-scott",
+          "rhonda-fields",
+          "robert-rankin",
+          "robert-rodriguez",
+          "sonya-jaquez-lewis",
+          "stephen-fenberg",
+          "tammy-story"
+        ],
+        "votedNo": [
+          "bob-gardner",
+          "don-coram",
+          "jerry-sonnenberg",
+          "john-cooke",
+          "rob-woodward"
+        ],
+        "excused": [
+          "larry-liston"
+        ]
+      },
+      "sponsors": {
+        "originalNames": [
+          "Sen. Stephen Fenberg",
+          "Sen. Kerry Donovan",
+          "Sen. Jeff Bridges",
+          "Sen. Chris Hansen",
+          "Rep. Perry Will",
+          "Rep. Kerry Tipper",
+          "Rep. Lisa Cutter"
+        ],
+        "original": [
+          "chris-hansen",
+          "jeff-bridges",
+          "kerry-donovan",
+          "kerry-tipper",
+          "lisa-cutter",
+          "perry-will",
+          "stephen-fenberg"
+        ],
+        "later": [
+          "alex-valdez",
+          "andrew-boesenecker",
+          "barbara-mclachlan",
+          "brianna-titone",
+          "brittany-pettersen",
+          "cathy-kipp",
+          "chris-holbert",
+          "chris-kennedy",
+          "colin-larson",
+          "dafna-michaelson-jenet",
+          "daneya-esgar",
+          "david-ortiz",
+          "dominick-moreno",
+          "dominique-jackson",
+          "donald-valdez",
+          "dylan-roberts",
+          "edie-hooton",
+          "emily-sirota",
+          "faith-winter",
+          "iman-jodeh",
+          "janet-buckner",
+          "judy-amabile",
+          "karen-mccormick",
+          "kevin-priola",
+          "kyle-mullica",
+          "lindsey-daugherty",
+          "marc-snyder",
+          "mary-young",
+          "matt-gray",
+          "meg-froelich",
+          "mike-lynch",
+          "mike-weissman",
+          "monica-duran",
+          "naquetta-ricks",
+          "pete-lee",
+          "rhonda-fields",
+          "shannon-bird",
+          "sonya-jaquez-lewis",
+          "tammy-story",
+          "tracey-bernett"
+        ],
+        "source": "https://leg.colorado.gov/bill_files/54798/download"
+      },
+      "charge": "A state parks pass on vehicle registrations"
+    },
+    "hb13-1110": {
+      "kind": "legislature",
+      "name": "House Bill 13-1110"
     }
   },
   "legislature": {
@@ -15265,6 +15764,17 @@
       "charge": "The first sales tax on downloaded software"
     },
     {
+      "name": "House Bill 13-1110",
+      "year": 2013,
+      "summary": "Added a $50 a year registration fee on plug-in electric vehicles",
+      "purpose": "Roads, and grants for electric vehicle chargers",
+      "source": "https://content.leg.colorado.gov/sites/default/files/digest2013.pdf",
+      "signedBy": "Gov. John Hickenlooper",
+      "note": "The same law lowered the tax rates on natural gas and propane used as vehicle fuel.",
+      "decision": "hb13-1110",
+      "charge": "A yearly fee on electric vehicles"
+    },
+    {
       "name": "House Bill 13-1272",
       "year": 2013,
       "summary": "Ended the RTD and cultural district sales tax exemptions for cigarettes and other items",
@@ -15348,6 +15858,18 @@
       "name": "House Bill 21-1162",
       "year": 2021,
       "purpose": "Cutting plastic waste and paying for local recycling programs"
+    },
+    {
+      "decision": "hb21-1105",
+      "name": "House Bill 21-1105",
+      "year": 2021,
+      "purpose": "Help with energy bills for people with low incomes"
+    },
+    {
+      "decision": "sb21-249",
+      "name": "Senate Bill 21-249",
+      "year": 2021,
+      "purpose": "State parks, search and rescue, and wildlife"
     },
     {
       "name": "Senate Bill 23-280",
@@ -15451,7 +15973,8 @@
         }
       ],
       "announcedThrough": "2027-06-30",
-      "startsWithFirstStep": true
+      "startsWithFirstStep": true,
+      "group": "Stores and rentals"
     },
     {
       "id": "co-congestion-impact",
@@ -15472,7 +15995,8 @@
         }
       ],
       "announcedThrough": "2027-06-30",
-      "startsWithFirstStep": true
+      "startsWithFirstStep": true,
+      "group": "Stores and rentals"
     },
     {
       "id": "co-waste-tire",
@@ -15492,7 +16016,8 @@
             200
           ]
         }
-      ]
+      ],
+      "group": "Stores and rentals"
     },
     {
       "id": "co-paint-stewardship",
@@ -15516,7 +16041,8 @@
           ]
         }
       ],
-      "startsWithFirstStep": true
+      "startsWithFirstStep": true,
+      "group": "Stores and rentals"
     },
     {
       "id": "co-prepaid-911",
@@ -15554,7 +16080,8 @@
           ]
         }
       ],
-      "announcedThrough": "2027-06-30"
+      "announcedThrough": "2027-06-30",
+      "group": "Stores and rentals"
     },
     {
       "id": "co-prepaid-988",
@@ -15586,7 +16113,8 @@
           ]
         }
       ],
-      "announcedThrough": "2027-06-30"
+      "announcedThrough": "2027-06-30",
+      "group": "Stores and rentals"
     },
     {
       "id": "co-prepaid-tda",
@@ -15600,7 +16128,342 @@
           ]
         }
       ],
-      "announcedThrough": "2027-06-30"
+      "announcedThrough": "2027-06-30",
+      "group": "Stores and rentals"
+    },
+    {
+      "id": "co-911-surcharge",
+      "group": "Phone bills",
+      "unit": "line",
+      "source": "https://puc.colorado.gov/telecom-surcharges-consumer-information",
+      "steps": [
+        {
+          "from": "2021-01-01",
+          "cents": [
+            10
+          ],
+          "until": "2021-12-31"
+        },
+        {
+          "from": "2026-01-01",
+          "cents": [
+            16
+          ]
+        }
+      ],
+      "announcedThrough": "2027-12-31",
+      "startsWithFirstStep": true
+    },
+    {
+      "id": "co-988-surcharge",
+      "group": "Phone bills",
+      "unit": "line",
+      "source": "https://puc.colorado.gov/telecom-surcharges-consumer-information",
+      "steps": [
+        {
+          "from": "2025-01-01",
+          "cents": [
+            7
+          ]
+        },
+        {
+          "from": "2026-01-01",
+          "cents": [
+            30
+          ]
+        }
+      ],
+      "announcedThrough": "2027-12-31"
+    },
+    {
+      "id": "co-tda-surcharge",
+      "group": "Phone bills",
+      "unit": "line",
+      "source": "https://puc.colorado.gov/telecom-surcharges-consumer-information",
+      "steps": [
+        {
+          "from": "2025-06-30",
+          "cents": [
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local-911",
+      "group": "Phone bills",
+      "unit": "line",
+      "source": "https://puc.colorado.gov/telecom-surcharges-consumer-information",
+      "steps": []
+    },
+    {
+      "id": "co-energy-assistance",
+      "group": "Utility bills",
+      "unit": "service",
+      "source": "https://www.blackhillsenergy.com/sites/blackhillsenergy.com/files/BHCOE-EASBC-Tariff-Clean.pdf",
+      "steps": [
+        {
+          "from": "2021-10-01",
+          "cents": [
+            50
+          ]
+        },
+        {
+          "from": "2022-10-01",
+          "cents": [
+            75
+          ]
+        },
+        {
+          "from": "2023-10-01",
+          "cents": [
+            79
+          ]
+        },
+        {
+          "from": "2024-10-01",
+          "cents": [
+            81
+          ]
+        },
+        {
+          "from": "2025-10-01",
+          "cents": [
+            83
+          ]
+        },
+        {
+          "from": "2026-10-01",
+          "cents": [
+            86
+          ]
+        }
+      ],
+      "announcedThrough": "2027-09-30",
+      "startsWithFirstStep": true
+    },
+    {
+      "id": "co-ownership-tax",
+      "group": "Vehicle registration",
+      "unit": "vehicle",
+      "source": "https://dmv.colorado.gov/taxes-and-fees",
+      "steps": []
+    },
+    {
+      "id": "co-road-safety",
+      "group": "Vehicle registration",
+      "unit": "vehicle",
+      "source": "https://dmv.colorado.gov/taxes-and-fees",
+      "steps": [
+        {
+          "from": "2012-01-01",
+          "cents": [
+            1600,
+            2300,
+            2800,
+            3700,
+            3900
+          ]
+        },
+        {
+          "from": "2025-09-01",
+          "cents": [
+            1230,
+            1930,
+            2430,
+            3330,
+            3530
+          ],
+          "reason": {
+            "title": "a temporary $3.70 cut in the Road Safety Surcharge",
+            "authority": "Senate Bill 25-258, passed by the legislature and signed in June 2025",
+            "purpose": "Lower registration costs for two years",
+            "source": "https://leg.colorado.gov/bills/sb25-258"
+          }
+        },
+        {
+          "from": "2027-09-01",
+          "cents": [
+            1600,
+            2300,
+            2800,
+            3700,
+            3900
+          ],
+          "reason": {
+            "title": "the end of a two-year cut in the Road Safety Surcharge",
+            "authority": "Senate Bill 25-258, passed by the legislature and signed in June 2025",
+            "purpose": "Road safety projects",
+            "source": "https://leg.colorado.gov/bills/sb25-258"
+          }
+        }
+      ],
+      "newOn": "2009-07-01",
+      "labels": [
+        "2,000 lbs or less",
+        "2,001 to 5,000 lbs",
+        "5,001 to 10,000 lbs",
+        "10,001 to 16,000 lbs",
+        "16,001 lbs or more"
+      ],
+      "usual": 1
+    },
+    {
+      "id": "co-bridge-safety",
+      "group": "Vehicle registration",
+      "unit": "vehicle",
+      "source": "https://dmv.colorado.gov/taxes-and-fees",
+      "steps": [
+        {
+          "from": "2012-01-01",
+          "cents": [
+            1300,
+            1800,
+            2300,
+            2900,
+            3200
+          ]
+        }
+      ],
+      "newOn": "2009-07-01",
+      "labels": [
+        "2,000 lbs or less",
+        "2,001 to 5,000 lbs",
+        "5,001 to 10,000 lbs",
+        "10,001 to 16,000 lbs",
+        "16,001 lbs or more"
+      ],
+      "usual": 1
+    },
+    {
+      "id": "co-ev-fee",
+      "group": "Vehicle registration",
+      "unit": "vehicle",
+      "source": "https://dmv.colorado.gov/taxes-and-fees",
+      "steps": [
+        {
+          "from": "2014-01-01",
+          "cents": [
+            5000
+          ],
+          "until": "2022-06-30"
+        },
+        {
+          "from": "2026-07-01",
+          "cents": [
+            6305
+          ]
+        }
+      ],
+      "announcedThrough": "2027-06-30",
+      "newOn": "2013-08-15"
+    },
+    {
+      "id": "co-ev-road-usage",
+      "group": "Vehicle registration",
+      "unit": "vehicle",
+      "source": "https://dmv.colorado.gov/taxes-and-fees",
+      "steps": [
+        {
+          "from": "2022-07-01",
+          "cents": [
+            400,
+            300
+          ]
+        },
+        {
+          "from": "2023-07-01",
+          "cents": [
+            800,
+            500
+          ]
+        },
+        {
+          "from": "2024-07-01",
+          "cents": [
+            1200,
+            800
+          ]
+        },
+        {
+          "from": "2025-07-01",
+          "cents": [
+            1600,
+            1100
+          ]
+        },
+        {
+          "from": "2026-07-01",
+          "cents": [
+            2600,
+            1300
+          ]
+        },
+        {
+          "from": "2027-07-01",
+          "cents": [
+            3600,
+            1600
+          ]
+        },
+        {
+          "from": "2028-07-01",
+          "cents": [
+            5100,
+            1900
+          ]
+        },
+        {
+          "from": "2029-07-01",
+          "cents": [
+            6600,
+            2100
+          ]
+        },
+        {
+          "from": "2030-07-01",
+          "cents": [
+            8100,
+            2400
+          ]
+        },
+        {
+          "from": "2031-07-01",
+          "cents": [
+            9600,
+            2700
+          ]
+        }
+      ],
+      "announcedThrough": "2032-06-30",
+      "startsWithFirstStep": true,
+      "labels": [
+        "battery electric",
+        "plug-in hybrid"
+      ],
+      "usual": 0
+    },
+    {
+      "id": "co-wild-pass",
+      "group": "Vehicle registration",
+      "unit": "vehicle",
+      "source": "https://cpw.state.co.us/keep-colorado-wild-pass",
+      "steps": [
+        {
+          "from": "2023-01-01",
+          "cents": [
+            2900
+          ]
+        }
+      ],
+      "startsWithFirstStep": true
+    },
+    {
+      "id": "co-registration-other",
+      "group": "Vehicle registration",
+      "unit": "vehicle",
+      "source": "https://dmv.colorado.gov/taxes-and-fees",
+      "steps": []
     }
   ]
 }

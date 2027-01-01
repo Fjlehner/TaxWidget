@@ -36,10 +36,12 @@ struct Form: Codable, Equatable {
     /// True when tagged small business. Missing on personal receipts and on ones saved before this was added.
     var isBusiness: Bool?
 
+    /// A vehicle registration is all charges, so it has no items.
+    var hasAmounts: Bool { subtotalCents != 0 || FeeCheck.isRegistration(feeCents) }
     var subtotalCents: Int { items.reduce(0) { $0 + $1.cents } }
     var exciseCents: Int { feeCents[FeeCheck.exciseID] ?? 0 }
     var driverSupportCents: Int { feeCents[FeeCheck.driverSupportID] ?? 0 }
-    /// The paint assessment and the prepaid phone charges, which state law calls neither fees nor taxes.
+    /// Charges, surcharges and other taxes that state law doesn't call fees, such as the ones on paint, phone bills and registrations.
     var otherChargeCents: Int { FeeCheck.otherChargeIDs.reduce(0) { $0 + (feeCents[$1] ?? 0) } }
     /// Only charges the government calls fees.
     var allFeeCents: Int { feeCents.values.reduce(0, +) - exciseCents - driverSupportCents - otherChargeCents }
@@ -49,7 +51,7 @@ struct Form: Codable, Equatable {
     var needsGallons: Bool { items.contains { $0.category.isFuel && ($0.gallonThousandths ?? 0) <= 0 } }
     var isRide: Bool { items.contains { $0.category == .ride } }
     var receipt: Receipt? {
-        guard let date, let placeID, let taxCents, !items.isEmpty, !needsGallons else { return nil }
+        guard let date, let placeID, let taxCents, !items.isEmpty || FeeCheck.isRegistration(feeCents), !needsGallons else { return nil }
         return Receipt(date: date, placeID: placeID, lines: items.map { ReceiptLine(category: $0.category, cents: $0.cents, gallonThousandths: $0.category.isFuel ? $0.gallonThousandths : nil) },
                        printedTaxCents: taxCents, isDelivery: isDelivery && !isRide, printedFeeCents: feeCents)
     }

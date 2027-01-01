@@ -72,14 +72,26 @@ public struct FeeCheck: Sendable, Equatable {
     public static let bagID = "store-bag"
     public static let vehicleRentalID = "co-vehicle-rental", congestionID = "co-congestion-impact", wasteTireID = "co-waste-tire", paintID = "co-paint-stewardship"
     public static let prepaid911ID = "co-prepaid-911", prepaid988ID = "co-prepaid-988", prepaidTDAID = "co-prepaid-tda"
-    /// State law calls these charges or an assessment, neither fees nor taxes.
-    public static let otherChargeIDs = [paintID, prepaid911ID, prepaid988ID, prepaidTDAID]
+    /// On monthly phone bills. The last is set by each local 911 authority.
+    public static let line911ID = "co-911-surcharge", line988ID = "co-988-surcharge", lineTDAID = "co-tda-surcharge", local911ID = "local-911"
+    public static let energyAssistanceID = "co-energy-assistance"
+    public static let ownershipTaxID = "co-ownership-tax", roadSafetyID = "co-road-safety", bridgeSafetyID = "co-bridge-safety", electricID = "co-ev-fee",
+                      electricRoadID = "co-ev-road-usage", wildPassID = "co-wild-pass", otherRegistrationID = "co-registration-other"
+    /// State law calls these taxes, charges, surcharges or an assessment, not fees.
+    public static let otherChargeIDs = [paintID, prepaid911ID, prepaid988ID, prepaidTDAID, line911ID, line988ID, lineTDAID, local911ID, energyAssistanceID, ownershipTaxID, roadSafetyID, bridgeSafetyID]
+    /// On a vehicle registration, which has no items or sales tax of its own.
+    public static let registrationIDs: Set = [ownershipTaxID, roadSafetyID, bridgeSafetyID, electricID, electricRoadID, wildPassID, otherRegistrationID]
+    public static func isRegistration(_ cents: [String: Int]) -> Bool { cents.contains { $0.value > 0 && registrationIDs.contains($0.key) } }
     /// Part of the price, so it never has an amount on a receipt.
     public static let nicotineID = "co-nicotine"
     public static let names = [exciseID: "Firearms and Ammunition Excise Tax", bagID: "Store bag fee", deliveryID: "Retail Delivery Fee", rideID: "Prearranged Ride Fee",
                                driverSupportID: "Driver Support Organization (DSO) Funding", vehicleRentalID: "Daily Vehicle Rental Fee", congestionID: "Congestion Impact Fee",
                                wasteTireID: "Waste Tire Fee", paintID: "Paint Stewardship Assessment", prepaid911ID: "Prepaid Wireless 911 Charge",
-                               prepaid988ID: "Prepaid Wireless 988 Charge", prepaidTDAID: "Prepaid Wireless Telephone Disability Access (TDA) Charge"]
+                               prepaid988ID: "Prepaid Wireless 988 Charge", prepaidTDAID: "Prepaid Wireless Telephone Disability Access (TDA) Charge",
+                               line911ID: "Statewide 911 Surcharge", line988ID: "988 Surcharge", lineTDAID: "Telephone Disability Access Surcharge", local911ID: "Emergency Telephone Charge (local 911)",
+                               energyAssistanceID: "Energy Assistance System Benefit Charge", ownershipTaxID: "Specific Ownership Tax", roadSafetyID: "Road Safety Surcharge",
+                               bridgeSafetyID: "Bridge Safety Surcharge", electricID: "Plug-In Electric Motor Vehicle Fee", electricRoadID: "Electric Motor Vehicle Road Usage Equalization Fee",
+                               wildPassID: "Keep Colorado Wild Pass Fee", otherRegistrationID: "Other Vehicle Registration Fees"]
     public let id: String, name: String
     public let expectedCents: Int?, printedCents: Int?
     public let status: Status

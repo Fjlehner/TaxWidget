@@ -41,6 +41,11 @@ extension TaxEngine {
                 if fromLaw != cents { add(.init(id: id, officialName: nil, charger: FeeCheck.names[id], cents: cents - fromLaw, from: rules.coverageFrom, law: nil), to: &result.older) }
                 guard fromLaw != 0 else { continue }
                 let law = rules.law(behind: id)
+                // An older law that isn't on the list of laws since the rules begin.
+                if let law, law.reason.decision == nil, law.from == nil {
+                    add(.init(id: id, officialName: nil, charger: FeeCheck.names[id], cents: fromLaw, from: rules.coverageFrom, law: nil), to: &result.older)
+                    continue
+                }
                 let center = rules.places.lazy.compactMap { $0.localFees?.first { $0.id == id } }.first
                 let line = PaidByTax.Line(id: id, officialName: FeeCheck.names[id] ?? center?.name ?? id, charger: nil, cents: fromLaw, from: law?.from, law: law)
                 if law == nil { add(line, to: &result.centers) } else { add(line, to: &result.added) }

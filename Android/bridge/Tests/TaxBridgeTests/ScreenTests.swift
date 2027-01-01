@@ -64,7 +64,8 @@ private let routes: [(String, [String: String])] = [("home", [:]), ("receipt", [
         for e in elements(screen(samples, params, legislators).page(route)) {
             for part in e.text?.parts ?? [] where !part.struck {
                 var rest = part.text
-                for name in ["Retail Delivery Fee", "Prearranged Ride Fee", "Road Usage Fee", "Bridge and Tunnel Impact Fee", "Fuels Impact Reduction Fee", "Perfluoroalkyl and Polyfluoroalkyl Substances (PFAS) Fee", "Public Improvement Fee", "Retail Sales Fee", "Daily Vehicle Rental Fee", "Congestion Impact Fee", "Waste Tire Fee"] { rest = rest.replacingOccurrences(of: name, with: "") }
+                for name in ["Retail Delivery Fee", "Prearranged Ride Fee", "Road Usage Fee", "Bridge and Tunnel Impact Fee", "Fuels Impact Reduction Fee", "Perfluoroalkyl and Polyfluoroalkyl Substances (PFAS) Fee", "Public Improvement Fee", "Retail Sales Fee", "Daily Vehicle Rental Fee", "Congestion Impact Fee", "Waste Tire Fee",
+                             "Plug-In Electric Motor Vehicle Fee", "Electric Motor Vehicle Road Usage Equalization Fee", "Keep Colorado Wild Pass Fee", "Other Vehicle Registration Fees"] { rest = rest.replacingOccurrences(of: name, with: "") }
                 #expect(rest.firstMatch(of: /\b[Ff]ees?\b/) == nil, "\(route): \(part.text)")
             }
         }
@@ -292,7 +293,7 @@ private let mixed = [furniture, gas, ammunition].enumerated().map { i, f in var 
     let first = text(screen(forms, ["index": "0"], legislators).page("receipt")), second = text(screen(forms, ["index": "1"], legislators).page("receipt"))
     #expect(first.contains("Matches the expected amount: 3 days at $2.44 each") && first.contains("sales tax and ~fees~ taxes") && !first.contains("State charges"))
     #expect(second.contains("State charges") && second.contains("sales tax and state charges") && !second.contains("~"))
-    #expect(text(screen(forms, ["index": "2", "year": "2020"]).page("receipt")).contains("The Waste Tire Fee in 2020 isn't confirmed, so it isn't compared."))
+    #expect(text(screen(forms, ["index": "2", "year": "2020"]).page("receipt")).contains("The Waste Tire Fee amount for 2020 isn't confirmed, so it isn't compared."))
     // Home and the report add up to the same total.
     let total = forms.reduce(0) { $0 + bridge.paid($1) }
     #expect(elements(screen(forms).page("home")).first { $0.kind == "bar" }!.shares!.reduce(0) { $0 + $1.cents } == total)
@@ -308,9 +309,23 @@ private let mixed = [furniture, gas, ammunition].enumerated().map { i, f in var 
     }
     var f = form("Tire shop", "2026-12-21", "fort-collins", tax: 33_20, [(400_00, .general)])
     var r = review(f)
-    #expect(r.addableCharges.map(\.cents) == [244, 313, 200, 115, 223, 30, 8] && r.fees.isEmpty && r.chargesNote == nil)
+    #expect(r.addableCharges.map(\.cents).prefix(7) == [244, 313, 200, 115, 223, 30, 8] && r.addableCharges.count == 19 && Set(r.addableCharges.map(\.group)).count == 4 && r.fees.isEmpty && r.chargesNote == nil)
     // Stays on screen while its amount is being typed.
     f.feeCents[FeeCheck.wasteTireID] = 0
     r = review(f)
-    #expect(r.fees.map(\.id) == [FeeCheck.wasteTireID] && r.addableCharges.count == 6 && r.chargesNote != nil && words(r.chargesTitle) == "Sales tax, ~fees~ taxes and total")
+    #expect(r.fees.map(\.id) == [FeeCheck.wasteTireID] && r.addableCharges.count == 18 && r.chargesNote != nil && words(r.chargesTitle) == "Sales tax, ~fees~ taxes and total")
+}
+
+@Test func registrationHasNoItems() throws {
+    func review(_ f: Form) -> Review {
+        var request = Request(op: "review")
+        request.form = f
+        return bridge.review(request)
+    }
+    var f = Form()
+    (f.merchant, f.date, f.placeID, f.taxCents) = ("Vehicle registration", TaxDate("2026-12-22"), "fort-collins", 0)
+    #expect(!review(f).canSave)
+    f.feeCents = [FeeCheck.ownershipTaxID: 210_00, FeeCheck.roadSafetyID: 1930, FeeCheck.otherRegistrationID: 41_78]
+    let r = review(f)
+    #expect(r.canSave && r.addableCharges.count == 16 && words(r.chargesTitle) == "Sales tax, ~fees~ taxes, state charges and total")
 }

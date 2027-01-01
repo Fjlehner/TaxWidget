@@ -136,6 +136,18 @@ enum SampleReceipts {
                 return f
             }
         }
+        // -bills YES adds a phone bill, a utility bill and a vehicle registration.
+        if UserDefaults.standard.bool(forKey: "bills") {
+            var phone = try form("Phone bill", "fort-collins", "2026-12-20", .general, 80_00), utility = phone, car = ReceiptForm()
+            phone.feeCents = [FeeCheck.line911ID: 32, FeeCheck.line988ID: 60, FeeCheck.lineTDAID: 16, FeeCheck.local911ID: 340]; phone.totalCents = 80_00 + phone.taxAndFeeCents
+            utility.merchant = "Utility bill"; utility.date = TaxDate("2026-12-21"); utility.taxCents = 0
+            utility.items = [.init(name: "Electric and gas service", cents: 150_00, category: .homeEnergy)]
+            utility.feeCents = [FeeCheck.energyAssistanceID: 172]; utility.totalCents = 151_72
+            car.merchant = "Vehicle registration"; car.placeID = "fort-collins"; car.date = TaxDate("2026-12-22"); car.taxCents = 0
+            car.feeCents = [FeeCheck.ownershipTaxID: 210_00, FeeCheck.roadSafetyID: 19_30, FeeCheck.bridgeSafetyID: 18_00, FeeCheck.electricID: 63_05, FeeCheck.electricRoadID: 26_00, FeeCheck.wildPassID: 29_00, FeeCheck.otherRegistrationID: 41_78]
+            car.totalCents = car.taxAndFeeCents
+            return [phone, utility, car]
+        }
         // -business YES tags half of the usual receipts small business.
         let isMixed = UserDefaults.standard.bool(forKey: "business")
         return try [form("Restaurant", "fort-collins", "2026-11-14", .preparedFood, 64_00),

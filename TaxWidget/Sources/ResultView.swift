@@ -28,7 +28,7 @@ struct ResultView: View {
                     if !named.isEmpty { namedTaxes(named) }
                     if !official.isEmpty { charges(official, "Fees", "Fees are charged separately from sales tax.", on: receipt) }
                     if !support.isEmpty { charges(support, "DSO funding", "The state calls this \"DSO Funding\", paid by ride companies as \"TNC Contributions\". It is charged separately from sales tax.", on: receipt) }
-                    if !other.isEmpty { charges(other, "State charges", "State law calls these a charge or an assessment, not a tax. They are charged separately from sales tax.", on: receipt) }
+                    if !other.isEmpty { charges(other, "State charges", "State law calls these a charge, surcharge, assessment or tax. They are charged separately from sales tax.", on: receipt) }
                     HistorySection(receipt: receipt, year: $year, votesShown: Set((result.fees.map(\.id) + hidden.map(\.tax.id) + fuel.map(\.id)).compactMap { taxEngine.rules.law(behind: $0, on: receipt.date)?.reason.decision } + named.flatMap(\.laws).compactMap(\.reason.decision)))
                     notes(result)
                 case .failure(let error):
@@ -60,7 +60,7 @@ struct ResultView: View {
                 Text(marking: saved.form.summary)
                     .font(.subheadline).foregroundStyle(.secondary)
                 Text(saved.form.taxAndFeeCents.dollars).font(.largeTitle.bold()).monospacedDigit()
-                Text(marking: charges + (saved.form.totalCents.map { ", out of \($0.dollars) paid" } ?? " on \(saved.form.subtotalCents.dollars)"))
+                Text(marking: charges + (saved.form.totalCents.map { ", out of \($0.dollars) paid" } ?? (saved.form.subtotalCents == 0 ? "" : " on \(saved.form.subtotalCents.dollars)")))
                     .foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
@@ -311,7 +311,7 @@ struct HistorySection: View {
                     rows(changes, paid, salesTax: result.changes)
                 }
                 if let then = receipt.date.yearsEarlier(receipt.date.year - selected) {
-                    ForEach(taxEngine.unconfirmedCharges(on: receipt, since: then), id: \.self) { Text("The \($0) in \(String(selected)) isn't confirmed, so it isn't compared.").foregroundStyle(.secondary) }
+                    ForEach(taxEngine.unconfirmedCharges(on: receipt, since: then), id: \.self) { Text("The \($0) amount for \(String(selected)) isn't confirmed, so it isn't compared.").foregroundStyle(.secondary) }
                 }
             } else {
                 Text("There are no earlier rates for this place yet.").foregroundStyle(.secondary)

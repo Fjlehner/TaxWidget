@@ -22,7 +22,7 @@ extension Screen {
         // The amounts, and whether the sales tax looks right.
         let label = chargesLabel(hasExcise: form.exciseCents != 0 || fuel.contains { $0.kind != .fee }, hasFees: form.allFeeCents != 0 || fuel.contains { $0.kind == .fee }, hasDriverSupport: form.driverSupportCents != 0, hasOther: form.otherChargeCents != 0)
         var top: [Element] = [.stack([.text(placeAndDate(form), "faint"), .text(money(bridge.paid(form)), "big"),
-                                      .text(label + (form.totalCents.map { ", out of \(money($0)) paid" } ?? " on \(money(form.subtotalCents))"), "gray")]),
+                                      .text(label + (form.totalCents.map { ", out of \(money($0)) paid" } ?? (form.subtotalCents == 0 ? "" : " on \(money(form.subtotalCents))")), "gray")]),
                               .pair(isEstimated ? "Sales tax, estimated" : "Sales tax", money(b.printedTaxCents))]
         if !fuel.isEmpty { top.append(.pair("Taxes and fees in the fuel price", money(fuel.reduce(0) { $0 + $1.cents }))) }
         if form.exciseCents != 0 { top.append(.pair(rules.name(of: FeeCheck.exciseID), money(form.exciseCents))) }
@@ -74,7 +74,7 @@ extension Screen {
         }
         charges("Fees", "Fees are charged separately from sales tax.") { ![FeeCheck.exciseID, FeeCheck.driverSupportID].contains($0.id) && !FeeCheck.otherChargeIDs.contains($0.id) }
         charges("DSO funding", "The state calls this \"DSO Funding\", paid by ride companies as \"TNC Contributions\". It is charged separately from sales tax.") { $0.id == FeeCheck.driverSupportID }
-        charges("State charges", "State law calls these a charge or an assessment, not a tax. They are charged separately from sales tax.") { FeeCheck.otherChargeIDs.contains($0.id) }
+        charges("State charges", "State law calls these a charge, surcharge, assessment or tax. They are charged separately from sales tax.") { FeeCheck.otherChargeIDs.contains($0.id) }
 
         let ids = b.fees.map(\.id) + hidden.map(\.tax.id) + fuel.map(\.id)
         page.sections.append(history(receipt, votesShown: Set(ids.compactMap { rules.law(behind: $0, on: receipt.date)?.reason.decision } + named.flatMap(\.laws).compactMap(\.reason.decision))))
@@ -179,7 +179,7 @@ extension Screen {
             add(changes, salesTax: result.changes)
         }
         if let then = receipt.date.yearsEarlier(receipt.date.year - year) {
-            rows += engine.unconfirmedCharges(on: receipt, since: then).map { .text("The \($0) in \(year) isn't confirmed, so it isn't compared.", "gray") }
+            rows += engine.unconfirmedCharges(on: receipt, since: then).map { .text("The \($0) amount for \(year) isn't confirmed, so it isn't compared.", "gray") }
         }
         return Section("What changed", footer: footer, rows)
     }

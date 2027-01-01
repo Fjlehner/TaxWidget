@@ -60,6 +60,8 @@ public struct ReceiptDraft: Sendable {
     var printedTotal: Int?
     /// Item names whose price could not be read.
     var unpriced: [String] = []
+    /// Each 911 line on a phone bill, with its lowercase label.
+    var bill911: [(cents: Int, label: String)] = []
     /// The text of each line, top to bottom. Never saved.
     var lines: [String] = []
     /// The receipt itself shows what kind of items these are, so their names don't matter.
@@ -257,10 +259,10 @@ public struct ReceiptReader: Sendable {
 
     private enum Kind { case item, subtotal, tax, totalTax, total, fee(String), tip, payment, ignored }
 
-    private func kind(of row: Row, inMarijuanaStore: Bool = false) -> Kind {
+    private func kind(of row: Row, inMarijuanaStore: Bool = false, onPhoneBill: Bool = false) -> Kind {
         let key = row.key
         func has(_ words: String...) -> Bool { words.contains { key.contains($0) } }
-        if let id = Self.listedCharge(row) { return .fee(id) }
+        if let id = Self.listedCharge(row, onPhoneBill: onPhoneBill) { return .fee(id) }
         if has("retaildeliveryfe", "deliveryfeesco") { return .fee(FeeCheck.deliveryID) }
         if has("publicimp") || key.hasPrefix("pif") { return .fee(Self.improvementFeeID) }
         if has("retailsalesfe") || key.hasPrefix("rsf") { return .fee("centerra-rsf") }
@@ -282,27 +284,95 @@ public struct ReceiptReader: Sendable {
     }
 
     /// One line can cover two charges. They are split once the date is known.
-    private static let sharedLines = ["rental-both": [FeeCheck.vehicleRentalID, FeeCheck.congestionID], "phone-both": [FeeCheck.prepaid911ID, FeeCheck.prepaid988ID],
+    private static let sharedLines = ["bill-both": [FeeCheck.line911ID, FeeCheck.line988ID], "bill-all": [FeeCheck.line911ID, FeeCheck.line988ID, FeeCheck.lineTDAID],
+                                      "rental-both": [FeeCheck.vehicleRentalID, FeeCheck.congestionID], "phone-both": [FeeCheck.prepaid911ID, FeeCheck.prepaid988ID],
                                       "phone-all": [FeeCheck.prepaid911ID, FeeCheck.prepaid988ID, FeeCheck.prepaidTDAID]]
-    private static let listedIDs = Set([FeeCheck.vehicleRentalID, FeeCheck.congestionID, FeeCheck.wasteTireID] + FeeCheck.otherChargeIDs + sharedLines.keys)
+    private static let listedIDs = Set([FeeCheck.vehicleRentalID, FeeCheck.congestionID, FeeCheck.wasteTireID, bill911] + FeeCheck.otherChargeIDs + sharedLines.keys)
 
-    /// The state's charges on rental cars, tires, paint and prepaid phone service. A shop's own tire disposal charge isn't one.
-    private static func listedCharge(_ row: Row) -> String? {
+    /// A 911 line on a phone bill, which can be the state's or a local one. They are told apart once the date is known.
+    private static let bill911 = "bill-911"
+
+    /// The state's charges on rental cars, tires, paint, and phone and utility bills. A shop's own tire disposal charge isn't one.
+    private static func listedCharge(_ row: Row, onPhoneBill: Bool) -> String? {
         let key = row.key, words = row.label.lowercased()
         func has(_ words: String...) -> Bool { words.contains { key.contains($0) } }
         let isRental = has("roadsafety", "rdsafety", "dailyvehiclerental", "vehicledailyrental"), isCongestion = has("congestion")
         if isRental || isCongestion { return isRental && isCongestion ? "rental-both" : isRental ? FeeCheck.vehicleRentalID : FeeCheck.congestionID }
         if has("wastetire", "statetirefe", "coloradotirefe", "cotirefe", "tirerecyclingfe") { return FeeCheck.wasteTireID }
         if has("paintcare", "paintstewardship", "paintrecyclingfe", "paintassessment") { return FeeCheck.paintID }
-        // Monthly phone bills have a 911 surcharge too, which is a different charge.
-        guard !words.contains("surcharge"), !has("monthly") else { return nil }
-        let is911 = words.contains(/\be?-?911\b/), is988 = words.contains(/\b988\b/), isTDA = has("disabilityaccess") || words.contains(/\btda\b/)
-        guard is911 || is988 || isTDA, isTDA || has("fee", "charge", "chg", "tax", "prepaid", "wireless") || key == "e" || key.isEmpty else { return nil }
+        // A utility's own assistance program is a different charge.
+        if has("easbc", "systembenefit") || has("energyassistance") && !has("program") { return FeeCheck.energyAssistanceID }
+        if has("emergencytelephone") { return bill911 }
+        // Monthly phone bills have surcharges of their own.
+        let isMonthly = onPhoneBill || words.contains("surcharge") || has("monthly")
+        let is911 = words.contains(/\be?-?911\b/), is988 = words.contains(/\b988\b/), isTDA = has("disabilityaccess", "relayserv") || words.contains(/\btda\b/)
+        guard is911 || is988 || isTDA, isTDA || has("fee", "charge", "chg", "tax", "prepaid", "wireless") || ["e", "state", "county", "local"].contains(key) || key.isEmpty else { return nil }
+        if isMonthly {
+            if is911 && is988 { return isTDA ? "bill-all" : "bill-both" }
+            return is911 ? bill911 : is988 ? FeeCheck.line988ID : FeeCheck.lineTDAID
+        }
         if is911 && is988 { return isTDA ? "phone-all" : "phone-both" }
         return is911 ? FeeCheck.prepaid911ID : is988 ? FeeCheck.prepaid988ID : FeeCheck.prepaidTDAID
     }
 
+    private static func isPhoneBill(_ lines: [String]) -> Bool {
+        lines.contains { $0.contains(/\b(billing (period|date|cycle)|bill (date|period|cycle)|service period|statement date|account (number|no|#)|monthly (charges?|service|plan)|autopay|per line|\d+ lines?)\b/) }
+            && !lines.contains { $0.contains(/\b(prepaid|refill|top-?up|airtime)\b/) }
+    }
+
+    /// The state's surcharge is a few cents a line. A local 911 charge is usually over a dollar.
+    private func sortBill911(_ draft: inout ReceiptDraft, today: TaxDate) {
+        draft.feeCents[Self.bill911] = nil
+        let state = engine.rules.listedCharge(FeeCheck.line911ID)?.amounts(on: draft.date ?? today)?.first
+        for (cents, label) in draft.bill911 {
+            let isLocal = label.contains(/county|local|authority|emergency telephone|\betc\b/)
+            let fits = state.map { $0 > 0 && cents.isMultiple(of: $0) && cents <= 10 * $0 } ?? (cents <= 50)
+            draft.feeCents[!isLocal && (fits || label.contains(/\bstate(wide)?\b/)) ? FeeCheck.line911ID : FeeCheck.local911ID, default: 0] += cents
+        }
+    }
+
+    // MARK: - Vehicle registrations
+
+    /// Only a registration lists these. Rental receipts mention road safety too.
+    private static func isRegistration(_ rows: [Row]) -> Bool {
+        rows.contains { $0.key.contains("ownershiptax") || $0.key.contains("bridgesafety") } && !rows.contains { $0.key.contains("congestion") || $0.key.contains("rental") }
+    }
+
+    /// Everything on a registration is a government charge, so there are no items.
+    private func readRegistration(_ rows: [Row], into draft: inout ReceiptDraft) -> Double {
+        var total: Int?, tax = 0, score = 0.0
+        for row in rows {
+            guard let cents = row.cents, cents > 0 else { continue }
+            let key = row.key, words = row.label.lowercased()
+            func has(_ words: String...) -> Bool { words.contains { key.contains($0) } }
+            func add(_ id: String) { draft.feeCents[id, default: 0] += cents; score += 0.2 }
+            if has("ownershiptax") || words.contains(/\bsot\b/) { add(FeeCheck.ownershipTaxID) }
+            else if has("roadsafety") { add(FeeCheck.roadSafetyID) }
+            else if has("bridgesafety") { add(FeeCheck.bridgeSafetyID) }
+            else if has("equalization", "roadusage") { add(FeeCheck.electricRoadID) }
+            else if has("electric", "plugin") || words.contains(/\bev\b/) { add(FeeCheck.electricID) }
+            else if has("coloradowild", "wildpass") { add(FeeCheck.wildPassID) }
+            else if has("msrp", "taxablevalue", "purchaseprice", "vehicleprice", "listprice", "subtotal", "weight") || key.isEmpty { continue }
+            else {
+                switch kind(of: row) {
+                case .total, .totalTax: total = total ?? cents
+                case .tax: tax += cents
+                case .payment, .ignored, .subtotal, .tip: continue
+                case .item, .fee: if total == nil { add(FeeCheck.otherRegistrationID) }
+                }
+            }
+        }
+        draft.taxCents = tax
+        draft.taxLines = tax > 0 ? [tax] : []
+        draft.typesAreSettled = true
+        draft.printedTotal = total
+        let sum = draft.feeCents.values.reduce(tax, +)
+        if let total, total >= sum { draft.totalCents = total }
+        return total == sum ? Self.fullScore : score
+    }
+
     private func splitSharedLines(_ draft: inout ReceiptDraft, today: TaxDate) {
+        if !draft.bill911.isEmpty { sortBill911(&draft, today: today) }
         for (line, ids) in Self.sharedLines {
             guard let cents = draft.feeCents.removeValue(forKey: line) else { continue }
             let parts = engine.split(cents, between: ids, on: draft.date ?? today) ?? [ids[0]: cents]
@@ -317,15 +387,17 @@ public struct ReceiptReader: Sendable {
     private func readAmounts(_ rows: [Row], into draft: inout ReceiptDraft) -> Double {
         var subtotal: Int?, total: Int?, taxes: [Int] = [], totalTax: Int?, reachedTotals = false, score = 0.0, tips = 0
         var nameless: Int?
-        let fuel = Self.fuelSale(rows)
+        if Self.isRegistration(rows) { return readRegistration(rows, into: &draft) }
         let words = rows.map { $0.text.lowercased() }
+        let isUtilityBill = words.contains { $0.contains(/\b(kwh|therms?)\b/) } || rows.contains { Self.listedCharge($0, onPhoneBill: false) == FeeCheck.energyAssistanceID }
+        let fuel = isUtilityBill ? nil : Self.fuelSale(rows), isPhoneBill = Self.isPhoneBill(words)
         draft.isFromMarijuanaStore = words.contains { $0.contains(Self.marijuanaStore) }
         draft.saysMedical = words.contains { $0.contains(/\bmed(ical)?\b/) }
         let atMarijuanaStore = draft.isFromMarijuanaStore
         func kind(of row: Row) -> Kind {
             // "TOTAL FUEL" and "GAS TOTAL" are the fuel itself.
             if let fuel, row.cents == fuel.cents, row.label.lowercased().contains(/fuel|\bgas\b/) { return .item }
-            return self.kind(of: row, inMarijuanaStore: atMarijuanaStore)
+            return self.kind(of: row, inMarijuanaStore: atMarijuanaStore, onPhoneBill: isPhoneBill)
         }
         for row in rows {
             // Some receipts print the total at the top, so it only ends the items once there are some.
@@ -343,6 +415,7 @@ public struct ReceiptReader: Sendable {
             switch kind(of: row) {
             case .fee(let id):
                 draft.feeCents[id, default: 0] += cents
+                if id == Self.bill911 { draft.bill911.append((cents, row.label.lowercased())) }
                 if ![FeeCheck.rideID, FeeCheck.driverSupportID, FeeCheck.bagID].contains(id), !Self.listedIDs.contains(id) { reachedTotals = true }
             case .tip: tips += cents
             case .subtotal: subtotal = subtotal ?? cents; reachedTotals = true
@@ -437,9 +510,9 @@ public struct ReceiptReader: Sendable {
         draft.isDelivery = draft.feeCents[FeeCheck.deliveryID] != nil || mentions("ship to", "delivered to", "delivery address")
         let restaurant = !draft.isDelivery && mentions("server:", "guest count", "guest number", "eat in", "dine in", "table ")
         let ride = draft.feeCents[FeeCheck.rideID] != nil || mentions("trip fare", "you rode with", "uberx", "lyft fare")
-        draft.typesAreSettled = ride || restaurant || draft.items.allSatisfy(\.category.isFuel) && fuel != nil
+        draft.typesAreSettled = ride || restaurant || isUtilityBill || draft.items.allSatisfy(\.category.isFuel) && fuel != nil
         for i in draft.items.indices where !draft.items[i].category.isFuel {
-            draft.items[i].category = ride ? .ride : restaurant ? .preparedFood : Self.guessCategory(draft.items[i].name)
+            draft.items[i].category = ride ? .ride : isUtilityBill ? .homeEnergy : restaurant ? .preparedFood : Self.guessCategory(draft.items[i].name)
             // Software in a box was already taxed before 2027, like other goods.
             if draft.items[i].category == .general, (draft.taxCents ?? 0) == 0, Self.isSoftware(draft.items[i].name) { draft.items[i].category = .downloadedSoftware }
         }

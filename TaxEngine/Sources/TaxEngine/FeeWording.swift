@@ -5,7 +5,8 @@ public enum FeeWording {
     /// The state's names, then the City of Loveland's.
     static let officialNames = ["Retail Delivery Fee", "Prearranged Ride Fee", "Road Usage Fee", "Bridge and Tunnel Impact Fee", "Fuels Impact Reduction Fee",
                                 "Perfluoroalkyl and Polyfluoroalkyl Substances (PFAS) Fee", "Public Improvement Fee", "Retail Sales Fee",
-                                "Daily Vehicle Rental Fee", "Congestion Impact Fee", "Waste Tire Fee"]
+                                "Daily Vehicle Rental Fee", "Congestion Impact Fee", "Waste Tire Fee", "Plug-In Electric Motor Vehicle Fee",
+                                "Electric Motor Vehicle Road Usage Equalization Fee", "Keep Colorado Wild Pass Fee", "Other Vehicle Registration Fees"]
 
     public struct Part: Sendable, Equatable {
         public let text: String

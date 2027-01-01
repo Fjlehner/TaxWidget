@@ -68,7 +68,7 @@ func chargesMatch(_ id: String, _ cents: Int, _ date: String, _ basis: String) t
     for id in fees.keys { #expect(engine.rules.law(behind: id) != nil) }
     #expect(engine.split(557 * 3, between: [FeeCheck.vehicleRentalID, FeeCheck.congestionID], on: TaxDate("2026-12-20")!) == [FeeCheck.vehicleRentalID: 732, FeeCheck.congestionID: 939])
     #expect(engine.split(500, between: [FeeCheck.vehicleRentalID, FeeCheck.congestionID], on: TaxDate("2026-12-20")!) == nil)
-    #expect(engine.addableCharges(on: TaxDate("2026-12-20")).map(\.cents) == [244, 313, 200, 115, 223, 30, 8])
+    #expect(engine.addableCharges(on: TaxDate("2026-12-20")).map(\.cents) == [244, 313, 200, 115, 223, 30, 8, 16, 30, 8, 0, 86, 0, 1930, 1800, 6305, 2600, 2900, 0])
 }
 
 /// An older law already charged 50¢ a tire, so the 2024 law gets the rest.
