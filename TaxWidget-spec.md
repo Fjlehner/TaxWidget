@@ -86,6 +86,7 @@ Rates through 2019 come from the state's [History of Local Sales/Use Taxes][9] (
 - The seller owes that tax by law. It is only counted when the receipt shows it.
 - The law, its alleged purpose and the votes on it are always shown beside every state charge (ammunition, delivery, ride, store bag and driver support), whatever year is picked. They aren't repeated under "What changed".
 - A bag charge counts as a fee, not an item.
+- Each tax or charge is grouped by the state's own word for it: excise tax, Specific Ownership Tax, fees, DSO funding, surcharges, charges or assessments (`ChargeKind`). The apps have no label of their own, such as "state charges". Headings for many receipts shorten this to taxes, fees, surcharges and other charges.
 
 **Boulder and Longmont:**
 - Both include Boulder County's tax, which rose from 0.65% to 1.335% since 2008. It is scheduled to fall in 2028 and 2029.

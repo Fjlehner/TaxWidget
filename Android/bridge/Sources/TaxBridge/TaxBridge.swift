@@ -47,6 +47,11 @@ struct Form: Codable, Equatable {
     var driverSupportCents: Int { feeCents[FeeCheck.driverSupportID] ?? 0 }
     /// Charges, surcharges and other taxes that state law doesn't call fees, such as the ones on paint, phone bills and registrations.
     var otherChargeCents: Int { FeeCheck.otherChargeIDs.reduce(0) { $0 + (feeCents[$1] ?? 0) } }
+    /// What was paid in charges of one kind. Nil when there were none.
+    func cents(of kind: ChargeKind) -> Int? {
+        let cents = feeCents.reduce(0) { $0 + (ChargeKind(id: $1.key) == kind ? $1.value : 0) }
+        return cents == 0 ? nil : cents
+    }
     /// Only charges the government calls fees.
     var allFeeCents: Int { feeCents.values.reduce(0, +) - exciseCents - driverSupportCents - otherChargeCents }
     /// Without the charges in a fuel price. See `Bridge.paid`.

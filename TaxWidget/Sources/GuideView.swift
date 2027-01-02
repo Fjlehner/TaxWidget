@@ -80,7 +80,7 @@ struct GuideView: View {
                 Image("Logo").resizable().frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 22)).accessibilityHidden(true)
                 Text("Why does Colorado cost so much?").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 Text("Part of the answer was voted on at the State Capitol. More of it was approved close to home.").font(.title3)
-                Text(marking: "Since 2008, state lawmakers have passed at least \(allLaws.count) laws that added or raised taxes and fees on what you buy, drive or pay each month. \(allLaws.count { $0.year >= Self.cityStart }) of them came since \(String(Self.cityStart)).")
+                Text(marking: "Since 2008, state lawmakers have passed at least \(allLaws.count) laws that added or raised taxes, fees, surcharges and other charges on what you buy, drive or pay each month. \(allLaws.count { $0.year >= Self.cityStart }) of them came since \(String(Self.cityStart)).")
                 Text(marking: "Local governments added more. In the \(cities.count) cities with a full history in this app, voters approved at least \(local.byVoters) local tax increases, and city councils approved \(local.byOfficials) without a new public vote.")
                 Text("This short guide shows what they are, what they cost you, and who voted for them. Every fact links to its source.")
                     .foregroundStyle(.secondary)
@@ -226,7 +226,7 @@ struct GuideView: View {
         heading("Now check your own receipts", "Scan a receipt to see who got the tax, whether it looks right, what changed, and who voted for it.")
         Section("Good to know") {
             Label("Your receipts and choices stay on this iPhone.", systemImage: "lock")
-            Label { Text(marking: "This app covers sales taxes and fees, and shows national inflation for comparison. Housing, insurance and wages also drive the cost of living, and it doesn't measure those.") } icon: { Image(systemName: "chart.pie") }
+            Label { Text(marking: "This app covers sales and excise taxes, Specific Ownership Tax, fees, surcharges and other charges, and shows national inflation for comparison. Housing, insurance and wages also drive the cost of living, and it doesn't measure those.") } icon: { Image(systemName: "chart.pie") }
             Label("Covers all of Colorado. Rates go back to 2008 in \(cities.map(\.name).formatted(.list(type: .and))), and to 2022 everywhere else.", systemImage: "map")
             Label("To see this guide again, tap the people icon.", systemImage: "person.2")
         }

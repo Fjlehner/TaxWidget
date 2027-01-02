@@ -28,7 +28,7 @@ extension Screen {
         let local = rules.localIncreases(through: today)
         return [Section(isPlain: true, [
             .logo, .text("Why does Colorado cost so much?", "big"), .text("Part of the answer was voted on at the State Capitol. More of it was approved close to home.", "large"),
-            .text("Since 2008, state lawmakers have passed at least \(allLaws.count) laws that added or raised taxes and fees on what you buy, drive or pay each month. \(allLaws.count { $0.year >= Self.cityStart }) of them came since \(Self.cityStart)."),
+            .text("Since 2008, state lawmakers have passed at least \(allLaws.count) laws that added or raised taxes, fees, surcharges and other charges on what you buy, drive or pay each month. \(allLaws.count { $0.year >= Self.cityStart }) of them came since \(Self.cityStart)."),
             .text("Local governments added more. In the \(cities.count) cities with a full history in this app, voters approved at least \(local.byVoters) local tax increases, and city councils approved \(local.byOfficials) without a new public vote."),
             .text("This short guide shows what they are, what they cost you, and who voted for them. Every fact links to its source.", "gray"),
         ])]
@@ -130,7 +130,7 @@ extension Screen {
         [heading("Now check your own receipts", "Scan a receipt to see who got the tax, whether it looks right, what changed, and who voted for it."),
          Section("Good to know", [
              .iconText("Your receipts and choices stay on this phone.", "lock"),
-             .iconText("This app covers sales taxes and fees, and shows national inflation for comparison. Housing, insurance and wages also drive the cost of living, and it doesn't measure those.", "chart"),
+             .iconText("This app covers sales and excise taxes, Specific Ownership Tax, fees, surcharges and other charges, and shows national inflation for comparison. Housing, insurance and wages also drive the cost of living, and it doesn't measure those.", "chart"),
              .iconText("Covers all of Colorado. Rates go back to 2008 in \(list(cities.map(\.name))), and to 2022 everywhere else.", "map"), .iconText("To see this guide again, tap the people icon.", "people"),
          ])]
     }

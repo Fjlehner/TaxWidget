@@ -131,7 +131,7 @@ import java.time.ZoneOffset
         val needsTax = !isTaxMissing && taxNote.isNotEmpty()
         val totalNote = r.marked("totalNote")
         Card(r.marked("chargesTitle"), if (needsTax) taxNote else totalNote.ifEmpty { r.marked("chargesNote") } as AnnotatedString, if (needsTax || totalNote.isNotEmpty()) warning else look.faint,
-            (if (isTaxMissing) emptyList() else listOf(taxRow)) + r.optJSONArray("printedTaxes").objects().map { tax -> { Printed(tax.getString("name"), tax.getInt("cents")) } } + fees + listOfNotNull<@Composable () -> Unit>(if (addable.isEmpty()) null else { { Action("Add a state charge", R.drawable.ic_add) { picking = Picking.Charge } } },
+            (if (isTaxMissing) emptyList() else listOf(taxRow)) + r.optJSONArray("printedTaxes").objects().map { tax -> { Printed(tax.getString("name"), tax.getInt("cents")) } } + fees + listOfNotNull<@Composable () -> Unit>(if (addable.isEmpty()) null else { { Action("Add another tax or charge", R.drawable.ic_add) { picking = Picking.Charge } } },
                 r.cents("addedCents")?.let { { Sum("Total with taxes", it) } }) + { Amount(AnnotatedString("Total on the receipt"), form.cents("totalCents"), fills) { edit { put("totalCents", it ?: JSONObject.NULL) } } })
         if (r.has("deliveryNote")) Card(footer = r.marked("deliveryNote"), rows = listOf({
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {

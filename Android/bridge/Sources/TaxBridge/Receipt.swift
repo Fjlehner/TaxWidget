@@ -20,7 +20,7 @@ extension Screen {
         let isEstimated = form.taxIsEstimated == true, hidden = engine.hiddenTaxes(in: receipt), fuel = bridge.fuel(form), named = engine.namedTaxes(in: receipt)
 
         // The amounts, and whether the sales tax looks right.
-        let label = chargesLabel(hasExcise: form.exciseCents != 0 || fuel.contains { $0.kind != .fee }, hasFees: form.allFeeCents != 0 || fuel.contains { $0.kind == .fee }, hasDriverSupport: form.driverSupportCents != 0, hasOther: form.otherChargeCents != 0)
+        let label = ChargeKind.label(form.feeCents.filter { $0.value != 0 }.map(\.key) + fuel.map(\.id), hasSalesTax: b.printedTaxCents != 0 || !FeeCheck.isRegistration(form.feeCents))
         var top: [Element] = [.stack([.text(placeAndDate(form), "faint"), .text(money(bridge.paid(form)), "big"),
                                       .text(label + (form.totalCents.map { ", out of \(money($0)) paid" } ?? (form.subtotalCents == 0 ? "" : " on \(money(form.subtotalCents))")), "gray")]),
                               .pair(isEstimated ? "Sales tax, estimated" : "Sales tax", money(b.printedTaxCents))]
@@ -28,7 +28,7 @@ extension Screen {
         if form.exciseCents != 0 { top.append(.pair(rules.name(of: FeeCheck.exciseID), money(form.exciseCents))) }
         if form.allFeeCents != 0 { top.append(.pair("Fees", money(form.allFeeCents))) }
         if form.driverSupportCents != 0 { top.append(.pair(rules.name(of: FeeCheck.driverSupportID), money(form.driverSupportCents))) }
-        if form.otherChargeCents != 0 { top.append(.pair("State charges", money(form.otherChargeCents))) }
+        for kind in ChargeKind.others { if let cents = form.cents(of: kind) { top.append(.pair(kind.title, money(cents))) } }
         top += hidden.map { .pair($0.tax.name, $0.tax.jurisdiction == nil ? "Hidden in the price" : "Not counted") }
         top.append(.iconText(verdict(b, isEstimated: isEstimated), isEstimated ? "unsure" : b.verdict == .matches ? "good" : b.verdict == .higher || b.verdict == .lower ? "off" : "unsure"))
         page.sections.append(Section(top))
@@ -54,8 +54,8 @@ extension Screen {
         }
 
         // Each charge, with the law behind it.
-        func charges(_ title: String, _ footer: String, where include: (FeeCheck) -> Bool) {
-            let rows = b.fees.filter(include).map { fee in
+        func charges(_ kind: ChargeKind) {
+            let rows = b.fees.filter { ChargeKind(id: $0.id) == kind }.map { fee in
                 let detail = switch fee.status {
                 case .matches: "Matches the expected amount" + (fee.basis.map { ": \($0)" } ?? "")
                 case .higher, .lower: "Expected \(money(fee.expectedCents ?? 0))"
@@ -64,9 +64,9 @@ extension Screen {
                 }
                 return Element.stack([.pair(fee.name, money(fee.printedCents ?? 0), detail: detail)] + (rules.law(behind: fee.id, on: receipt.date).map { law($0, paidCents: paid(fee, on: receipt)) } ?? []))
             }
-            if !rows.isEmpty { page.sections.append(Section(title, footer: footer, rows)) }
+            if !rows.isEmpty { page.sections.append(Section(kind.title, footer: kind.footer, rows)) }
         }
-        charges("Excise tax", "This tax is charged separately from sales tax.") { $0.id == FeeCheck.exciseID }
+        charges(.excise)
         if !fuel.isEmpty {
             page.sections.append(Section("Hidden in the fuel price",
                                          footer: "Worked out from \(FuelCharge.gallons(receipt.lines.reduce(0) { $0 + ($1.gallonThousandths ?? 0) })) gallons and the rates on that date. Fuel suppliers pay these, and the pump price covers them.",
@@ -78,9 +78,9 @@ extension Screen {
                 .stack([.pair(tax.name, money(tax.cents), detail: "\(percent(Double(tax.ratePer100k) / 1000, digits: 2)) of \(money(tax.priceCents)), charged by \(rules.name(of: tax.jurisdictionID))")] + tax.laws.flatMap { law($0, paidCents: 0) })
             }))
         }
-        charges("Fees", "Fees are charged separately from sales tax.") { ![FeeCheck.exciseID, FeeCheck.driverSupportID].contains($0.id) && !FeeCheck.otherChargeIDs.contains($0.id) }
-        charges("DSO funding", "The state calls this \"DSO Funding\", paid by ride companies as \"TNC Contributions\". It is charged separately from sales tax.") { $0.id == FeeCheck.driverSupportID }
-        charges("State charges", "State law calls these a charge, surcharge, assessment or tax. They are charged separately from sales tax.") { FeeCheck.otherChargeIDs.contains($0.id) }
+        charges(.fee)
+        charges(.driverSupport)
+        ChargeKind.others.forEach(charges)
 
         let ids = b.fees.map(\.id) + hidden.map(\.tax.id) + fuel.map(\.id)
         page.sections.append(history(receipt, votesShown: Set(ids.compactMap { rules.law(behind: $0, on: receipt.date)?.reason.decision } + named.flatMap(\.laws).compactMap(\.reason.decision))))

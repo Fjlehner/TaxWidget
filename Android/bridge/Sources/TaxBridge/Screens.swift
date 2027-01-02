@@ -53,17 +53,11 @@ struct Screen {
             t.cents += bridge.paid(form)
         }
         t.shares = known.values.map { TaxShare(jurisdictionID: $0.jurisdictionID, name: $0.name, kind: $0.kind, cents: cents[$0.jurisdictionID]!) }.sorted { ($0.cents, $1.name) > ($1.cents, $0.name) }
-        t.label = chargesLabel(hasExcise: cents.keys.contains { $0 == FeeCheck.exciseID || FuelTax.shareIDs.contains($0) }, hasFees: t.feeCents != 0, hasDriverSupport: cents[FeeCheck.driverSupportID] != nil,
-                               hasOther: FeeCheck.otherChargeIDs.contains { cents[$0] != nil }).capitalizedFirst
+        t.label = ChargeKind.shortLabel(Array(cents.filter { $0.value != 0 && (FeeCheck.names[$0.key] != nil || FuelTax.shareIDs.contains($0.key)) }.keys) + (t.feeCents != 0 ? [FeeCheck.deliveryID] : [])).capitalizedFirst
         return t
     }
 
     func shares(_ t: Total) -> [Share] { t.shares.map(share) + (t.feeCents != 0 ? [Share(name: Marked("Fees"), color: "yellow", cents: t.feeCents, amount: money(t.feeCents))] : []) }
-
-    func chargesLabel(hasExcise: Bool, hasFees: Bool, hasDriverSupport: Bool, hasOther: Bool) -> String {
-        let parts = [hasExcise ? "taxes" : "sales tax"] + (hasFees ? ["fees"] : []) + (hasDriverSupport ? ["DSO funding"] : []) + (hasOther ? ["state charges"] : [])
-        return parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1] : parts[0]
-    }
 
     func share(_ s: TaxShare) -> Share {
         let color = switch s.kind {

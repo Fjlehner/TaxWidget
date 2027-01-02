@@ -74,7 +74,7 @@ private let routes: [(String, [String: String])] = [("home", [:]), ("receipt", [
 
 @Test func homeAddsUp() {
     let page = screen().page("home")!, all = text(page)
-    #expect(all.contains("Taxes and ~fees~ taxes on 3 receipts"))
+    #expect(all.contains("Taxes, ~fees~ taxes and surcharges on 3 receipts"))
     let total = samples.reduce(0) { $0 + bridge.paid($1) }
     #expect(all.contains(money(total)))
     let shares = elements(page).first { $0.kind == "bar" }!.shares!
@@ -291,8 +291,8 @@ private let mixed = [furniture, gas, ammunition].enumerated().map { i, f in var 
     let old = form("Tire shop", "2026-12-21", "fort-collins", tax: 33_20, [(400_00, .general)], fees: [FeeCheck.wasteTireID: 800])
     let forms = [rental, phone, old]
     let first = text(screen(forms, ["index": "0"], legislators).page("receipt")), second = text(screen(forms, ["index": "1"], legislators).page("receipt"))
-    #expect(first.contains("Matches the expected amount: 3 days at $2.44 each") && first.contains("sales tax and ~fees~ taxes") && !first.contains("State charges"))
-    #expect(second.contains("State charges") && second.contains("sales tax and state charges") && !second.contains("~"))
+    #expect(first.contains("Matches the expected amount: 3 days at $2.44 each") && first.contains("sales tax and ~fees~ taxes") && !first.contains("Surcharges"))
+    #expect(second.contains("Charge is the state's word") && second.contains("sales tax and charges") && !second.contains("~"))
     #expect(text(screen(forms, ["index": "2", "year": "2020"]).page("receipt")).contains("The Waste Tire Fee amount for 2020 isn't confirmed, so it isn't compared."))
     // Home and the report add up to the same total.
     let total = forms.reduce(0) { $0 + bridge.paid($1) }
@@ -327,7 +327,10 @@ private let mixed = [furniture, gas, ammunition].enumerated().map { i, f in var 
     #expect(!review(f).canSave)
     f.feeCents = [FeeCheck.ownershipTaxID: 210_00, FeeCheck.roadSafetyID: 1930, FeeCheck.otherRegistrationID: 41_78]
     let r = review(f)
-    #expect(r.canSave && r.addableCharges.count == 16 && words(r.chargesTitle) == "Sales tax, ~fees~ taxes, state charges and total")
+    #expect(r.canSave && r.addableCharges.count == 16 && words(r.chargesTitle) == "Taxes, ~fees~ taxes, surcharges and total")
+    // Each kind goes by the state's own name, and sales tax isn't named when a registration has none.
+    let page = text(screen([f], ["index": "0"]).page("receipt"))
+    #expect(page.contains("Specific Ownership Tax, ~fees~ taxes and surcharges") && page.contains("Surcharges") && !page.contains("sales tax,") && !page.lowercased().contains("state charge"))
 }
 
 /// The review screen adds up the receipt, so it can be compared with the printed amounts.

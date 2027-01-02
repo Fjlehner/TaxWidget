@@ -23,9 +23,9 @@ struct ReviewView: View {
     private var showsExcise: Bool { form.items.contains { $0.category == .ammunition } || form.feeCents[FeeCheck.exciseID] != nil }
     private var showsBag: Bool { form.items.contains { $0.category == .groceries } || form.feeCents[FeeCheck.bagID] != nil }
     private var chargesTitle: String {
-        let hasFees = form.isDelivery || form.isRide || showsBag || !(place?.localFees ?? []).isEmpty || listed.contains { !FeeCheck.otherChargeIDs.contains($0) }
-        let hasOther = listed.contains(where: FeeCheck.otherChargeIDs.contains)
-        return (showsExcise ? "Taxes" : "Sales tax") + (hasFees ? ", fees" : "") + (hasOther ? ", state charges" : "") + " and total"
+        let hasFees = form.isDelivery || form.isRide || showsBag || !(place?.localFees ?? []).isEmpty
+        let text = ChargeKind.shortLabel((showsExcise ? [FeeCheck.exciseID] : []) + (hasFees ? [FeeCheck.deliveryID] : []) + listed, then: "total")
+        return text.prefix(1).uppercased() + text.dropFirst()
     }
     /// Charges on rental cars, tires, paint, bills and registrations that were found or added. One stays at zero while its amount is being typed.
     private var listed: [String] { (taxEngine.rules.listedCharges ?? []).map(\.id).filter { form.feeCents[$0] != nil } }
@@ -112,7 +112,7 @@ struct ReviewView: View {
                     if showsBag { fee(FeeCheck.bagID) }
                     ForEach(place?.localFees ?? [], id: \.id) { fee($0.id) }
                     ForEach(listed, id: \.self) { fee($0, keepsZero: true) }
-                    Menu("Add a state charge", systemImage: "plus") {
+                    Menu("Add another tax or charge", systemImage: "plus") {
                         let addable = taxEngine.addableCharges(on: form.date).filter { form.feeCents[$0.id] == nil }
                         ForEach(addable.map(\.group).reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }, id: \.self) { group in
                             Menu(group) {

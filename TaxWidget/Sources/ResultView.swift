@@ -18,18 +18,20 @@ struct ResultView: View {
                     whoGotIt(result)
                     if let printed = taxEngine.printedTaxes(saved.form.printedTaxes, in: receipt) { printedTaxes(printed) }
                     let excise = result.fees.filter { $0.id == FeeCheck.exciseID }, support = result.fees.filter { $0.id == FeeCheck.driverSupportID }
-                    let other = result.fees.filter { FeeCheck.otherChargeIDs.contains($0.id) }
                     let official = result.fees.filter { ![FeeCheck.exciseID, FeeCheck.driverSupportID].contains($0.id) && !FeeCheck.otherChargeIDs.contains($0.id) }
-                    if !excise.isEmpty { charges(excise, "Excise tax", "This tax is charged separately from sales tax.", on: receipt) }
+                    if !excise.isEmpty { charges(excise, ChargeKind.excise.title, ChargeKind.excise.footer, on: receipt) }
                     let hidden = taxEngine.hiddenTaxes(in: receipt)
                     let fuel = saved.form.fuelCharges
                     if !fuel.isEmpty { fuelSection(fuel, gallons: receipt.lines.reduce(0) { $0 + ($1.gallonThousandths ?? 0) }) }
                     ForEach(hidden, id: \.tax.id) { HiddenTaxSection(tax: $0.tax, priceCents: $0.priceCents, date: receipt.date) }
                     let named = taxEngine.namedTaxes(in: receipt)
                     if !named.isEmpty { namedTaxes(named) }
-                    if !official.isEmpty { charges(official, "Fees", "Fees are charged separately from sales tax.", on: receipt) }
-                    if !support.isEmpty { charges(support, "DSO funding", "The state calls this \"DSO Funding\", paid by ride companies as \"TNC Contributions\". It is charged separately from sales tax.", on: receipt) }
-                    if !other.isEmpty { charges(other, "State charges", "State law calls these a charge, surcharge, assessment or tax. They are charged separately from sales tax.", on: receipt) }
+                    if !official.isEmpty { charges(official, ChargeKind.fee.title, ChargeKind.fee.footer, on: receipt) }
+                    if !support.isEmpty { charges(support, ChargeKind.driverSupport.title, ChargeKind.driverSupport.footer, on: receipt) }
+                    ForEach(ChargeKind.others, id: \.self) { kind in
+                        let some = result.fees.filter { ChargeKind(id: $0.id) == kind }
+                        if !some.isEmpty { charges(some, kind.title, kind.footer, on: receipt) }
+                    }
                     HistorySection(receipt: receipt, year: $year, votesShown: Set((result.fees.map(\.id) + hidden.map(\.tax.id) + fuel.map(\.id)).compactMap { taxEngine.rules.law(behind: $0, on: receipt.date)?.reason.decision } + named.flatMap(\.laws).compactMap(\.reason.decision)))
                     notes(result)
                 case .failure(let error):
@@ -52,8 +54,7 @@ struct ResultView: View {
 
     private var isEstimated: Bool { saved.form.taxIsEstimated == true }
 
-    private var charges: String { chargesLabel(hasExcise: saved.form.exciseCents != 0 || saved.form.fuelCharges.contains { $0.kind != .fee }, hasFees: saved.form.allFeeCents != 0 || saved.form.fuelCharges.contains { $0.kind == .fee },
-                                              hasDriverSupport: saved.form.driverSupportCents != 0, hasOther: saved.form.otherChargeCents != 0) }
+    private var charges: String { ChargeKind.label(saved.form.feeCents.filter { $0.value != 0 }.map(\.key) + saved.form.fuelCharges.map(\.id), hasSalesTax: saved.form.taxCents ?? 0 != 0 || !FeeCheck.isRegistration(saved.form.feeCents)) }
 
     private func summary(_ r: TaxBreakdown) -> some View {
         Section {
@@ -71,7 +72,7 @@ struct ResultView: View {
             if saved.form.exciseCents != 0 { LabeledContent(taxEngine.rules.name(of: FeeCheck.exciseID)) { Text(saved.form.exciseCents.dollars).monospacedDigit() } }
             if saved.form.allFeeCents != 0 { LabeledContent { Text(saved.form.allFeeCents.dollars).monospacedDigit() } label: { Text(marking: "Fees") } }
             if saved.form.driverSupportCents != 0 { LabeledContent(taxEngine.rules.name(of: FeeCheck.driverSupportID)) { Text(saved.form.driverSupportCents.dollars).monospacedDigit() } }
-            if saved.form.otherChargeCents != 0 { LabeledContent("State charges") { Text(saved.form.otherChargeCents.dollars).monospacedDigit() } }
+            ForEach(ChargeKind.others, id: \.self) { kind in if let cents = saved.form.cents(of: kind) { LabeledContent(kind.title) { Text(cents.dollars).monospacedDigit() } } }
             if let receipt = saved.form.receipt {
                 ForEach(taxEngine.hiddenTaxes(in: receipt), id: \.tax.id) { LabeledContent($0.tax.name, value: $0.tax.jurisdiction == nil ? "Hidden in the price" : "Not counted") }
             }

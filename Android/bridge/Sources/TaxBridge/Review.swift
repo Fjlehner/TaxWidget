@@ -62,10 +62,9 @@ extension Bridge {
         let showsBag = form.items.contains { $0.category == .groceries } || form.feeCents[FeeCheck.bagID] != nil
         // One stays at zero while its amount is being typed.
         let listed = (rules.listedCharges ?? []).map(\.id).filter { form.feeCents[$0] != nil }
-        let hasFees = form.isDelivery || form.isRide || showsBag || hasLocal || listed.contains { !FeeCheck.otherChargeIDs.contains($0) }
-        let hasOther = listed.contains(where: FeeCheck.otherChargeIDs.contains)
+        let hasFees = form.isDelivery || form.isRide || showsBag || hasLocal
         var r = Review(form: form, isTaxFromTotal: isFromTotal,
-                       chargesTitle: Marked((showsExcise ? "Taxes" : "Sales tax") + (hasFees ? ", fees" : "") + (hasOther ? ", state charges" : "") + " and total"),
+                       chargesTitle: Marked(ChargeKind.shortLabel((showsExcise ? [FeeCheck.exciseID] : []) + (hasFees ? [FeeCheck.deliveryID] : []) + listed, then: "total").capitalizedFirst),
                        canSave: form.receipt != nil && form.hasAmounts)
         if let tax = form.taxCents, let doubt = form.receipt.flatMap({ reader.taxDoubt($0, totalCents: form.totalCents) }) {
             r.problems.append(Marked("The sales tax is \(money(tax)), but the rates for this city and date give \(money(doubt.expectedCents)). "

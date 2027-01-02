@@ -74,17 +74,9 @@ extension Color {
     static let fees = Color.yellow
 }
 
-/// Names what a total covers. "Fees" appears only when there are some.
-func chargesLabel(hasExcise: Bool, hasFees: Bool, hasDriverSupport: Bool, hasOther: Bool) -> String {
-    let parts = [hasExcise ? "taxes" : "sales tax"] + (hasFees ? ["fees"] : []) + (hasDriverSupport ? ["DSO funding"] : []) + (hasOther ? ["state charges"] : [])
-    return parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1] : parts[0]
-}
-
 extension RunningTotal {
     var label: String {
-        let text = chargesLabel(hasExcise: shares.contains { $0.jurisdictionID == FeeCheck.exciseID || FuelTax.shareIDs.contains($0.jurisdictionID) }, hasFees: feeCents != 0,
-                                hasDriverSupport: shares.contains { $0.jurisdictionID == FeeCheck.driverSupportID },
-                                hasOther: shares.contains { FeeCheck.otherChargeIDs.contains($0.jurisdictionID) })
+        let text = ChargeKind.shortLabel(shares.map(\.jurisdictionID).filter { FeeCheck.names[$0] != nil || FuelTax.shareIDs.contains($0) } + (feeCents != 0 ? [FeeCheck.deliveryID] : []))
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 }
