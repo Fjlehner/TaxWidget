@@ -19,6 +19,8 @@ struct Review: Encodable {
     var fees: [Fee] = []
     var addableCharges: [Charge] = [], chargesNote: Marked?
     var taxNote: Marked?
+    /// Worked out from the fields, to compare with the receipt.
+    var subtotalCents: Int?, addedCents: Int?, totalNote: Marked?
     /// Set while the tax is missing and can be estimated.
     var estimateCents: Int?, estimateLabel: String?
     var offersNoTax = false
@@ -74,7 +76,7 @@ extension Bridge {
         if form.needsGallons { r.itemsNote = Marked("Enter the gallons to continue. Gas and diesel are taxed by the gallon.") }
         else if !r.fuelItems.isEmpty { r.itemsNote = Marked("Gas and diesel are taxed by the gallon, and those taxes are already in the price.") }
         else if !form.items.isEmpty {
-            r.itemsNote = Marked("Items add up to \(money(form.subtotalCents)). The type matters: groceries, restaurant food, rides and cigarettes can be taxed differently.")
+            r.itemsNote = Marked("The type matters: groceries, restaurant food, rides and cigarettes can be taxed differently.")
         }
         var ids: [String] = []
         if form.isDelivery && !form.isRide { ids.append(FeeCheck.deliveryID) }
@@ -84,6 +86,8 @@ extension Bridge {
         ids += (place?.localFees ?? []).map(\.id)
         ids += listed
         r.addableCharges = engine.addableCharges(on: form.date).filter { form.feeCents[$0.id] == nil }.map { .init(id: $0.id, name: Marked($0.name), cents: $0.cents, group: $0.group) }
+        if !form.items.isEmpty { r.subtotalCents = form.subtotalCents }
+        if form.hasAmounts { (r.addedCents, r.totalNote) = (form.addedCents, TaxRules.totalNote(added: form.addedCents, printed: form.totalCents).map(Marked.init)) }
         if !listed.isEmpty { r.chargesNote = Marked(TaxRules.listedChargeHint) }
         r.fees = ids.map { .init(id: $0, name: Marked(rules.name(of: $0))) }
 
@@ -149,9 +153,10 @@ extension Bridge {
         case .itemsDoNotMatchSubtotal: ("", "The items don't add up to the subtotal.")
         case .taxFromTotal: ("", "The tax line wasn't readable. The tax shown is the total minus the subtotal.")
         case .taxCorrected(let old): ("", "The sales tax looked like \(money(old)), but the total and the tax rates point to a misread digit, so it was corrected.")
-        case .priceCorrected(let name): ("", "The price of \"\(name)\" was corrected to match the subtotal.")
+        case .priceCorrected(let name): ("", "The price of \"\(name)\" was corrected so the items add up to the amount paid.")
         case .priceFilledIn(let name): ("", "The price of \"\(name)\" wasn't readable, so it was worked out from the tax lines.")
         case .placeFromRates: ("", "The city wasn't readable, so it was picked by the tax rates. Check that it's right.")
+        case .garbledPlace: ("", "The city was hard to read. Check that it's right.")
         case .groupedByRate: ("", "Some items weren't readable, so they are grouped by the tax rates on the receipt.")
         case .ammunitionTax: ("", "A 6.5% charge looks like the state's Firearms and Ammunition Excise Tax. Check that these items are right.")
         // Apple's model isn't on Android.

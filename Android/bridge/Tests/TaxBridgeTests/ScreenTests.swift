@@ -329,3 +329,26 @@ private let mixed = [furniture, gas, ammunition].enumerated().map { i, f in var 
     let r = review(f)
     #expect(r.canSave && r.addableCharges.count == 16 && words(r.chargesTitle) == "Sales tax, ~fees~ taxes, state charges and total")
 }
+
+/// The review screen adds up the receipt, so it can be compared with the printed amounts.
+@Test func reviewAddsUpTheReceipt() {
+    func review(_ f: Form) -> Review {
+        var request = Request(op: "review")
+        request.form = f
+        return bridge.review(request)
+    }
+    var f = Form()
+    (f.date, f.placeID) = (TaxDate("2026-11-14"), "fort-collins")
+    #expect(review(f).subtotalCents == nil && review(f).addedCents == nil)
+    f.items = [.init(name: "Lamp", cents: 30_00, category: .general), .init(name: "Coupon", cents: -5_00, category: .general)]
+    // No total until the sales tax is known.
+    #expect(review(f).subtotalCents == 25_00 && review(f).addedCents == nil && review(f).totalNote == nil)
+    (f.taxCents, f.feeCents, f.totalCents) = (208, [FeeCheck.wasteTireID: 300], 30_08)
+    #expect(review(f).addedCents == 30_08 && review(f).totalNote == nil)
+    f.totalCents = 35_13
+    #expect(words(review(f).totalNote).contains("$5.05 more"))
+    f.totalCents = 30_00
+    #expect(words(review(f).totalNote).contains("$0.08 less"))
+    f.totalCents = nil
+    #expect(review(f).addedCents == 30_08 && review(f).totalNote == nil)
+}

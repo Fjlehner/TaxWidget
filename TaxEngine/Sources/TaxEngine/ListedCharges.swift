@@ -168,3 +168,14 @@ extension TaxEngine {
         }
     }
 }
+
+extension TaxRules {
+    /// What to look for when the amounts read from a receipt don't add up to its total. Nil when they do, or when either isn't known.
+    public static func totalNote(added: Int?, printed: Int?) -> String? {
+        guard let added, let printed, added != printed else { return nil }
+        let gap = abs(printed - added), amount = "$\(gap / 100)." + (gap % 100 < 10 ? "0" : "") + "\(gap % 100)"
+        return printed > added
+            ? "The receipt's total is \(amount) more than these add up to. Look for a missing item, charge or tip, or a misread amount."
+            : "The receipt's total is \(amount) less than these add up to. Look for a missing discount, an extra item or a misread amount."
+    }
+}

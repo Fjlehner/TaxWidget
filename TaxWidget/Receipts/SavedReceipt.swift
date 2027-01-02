@@ -43,6 +43,8 @@ struct ReceiptForm: Codable, Equatable {
 
     /// A vehicle registration is all charges, so it has no items.
     var hasAmounts: Bool { subtotalCents != 0 || FeeCheck.isRegistration(feeCents) }
+    /// Items, sales tax and charges together, to compare with the receipt's own total. Nil until the sales tax is known.
+    var addedCents: Int? { taxCents.map { subtotalCents + $0 + feeCents.values.reduce(0, +) } }
     var subtotalCents: Int { items.reduce(0) { $0 + $1.cents } }
 
     /// The state's ammunition tax. It is stored with the fees, but it is a tax by name, so it is never shown as one.

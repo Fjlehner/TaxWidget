@@ -19,6 +19,10 @@ public struct ReceiptDraft: Sendable {
         public var category: ItemCategory
         /// Only for fuel.
         public var gallonThousandths: Int?
+        /// The letter after the price, which many stores use to show which taxes apply.
+        var taxLetter: String?
+        /// The price starts with a point, so its dollars may not have been read.
+        var isCutOff = false
         public init(name: String, cents: Int, category: ItemCategory, gallonThousandths: Int? = nil) {
             (self.name, self.cents, self.category, self.gallonThousandths) = (name, cents, category, gallonThousandths)
         }
@@ -41,6 +45,8 @@ public struct ReceiptDraft: Sendable {
         case ammunitionTax
         /// The city wasn't readable, but only one place has the printed rates.
         case placeFromRates
+        /// The city was misread by a letter or two, and only one place has a name that close.
+        case garbledPlace
         /// The date is damaged, so a digit may be wrong.
         case garbledDate
         /// The gallons weren't readable at all, or were worked out from the amount and the price.
@@ -54,6 +60,9 @@ public struct ReceiptDraft: Sendable {
     /// A tax line that says what it was charged on, such as "$12.97 @ 2.25%". Rates are per 100,000.
     struct TaxGroup: Sendable, Equatable { var cents: Int, rate: Int }
     var taxGroups: [TaxGroup] = []
+    /// A tax line with its rate but not what it was charged on, such as "2.250% Tax A 0.33".
+    struct TaxRate: Sendable, Equatable { var rate: Int, cents: Int }
+    var taxRates: [TaxRate] = []
     var taxLines: [Int] = []
     var tipCents = 0
     /// The total as read, even when it is too small for the other amounts.
@@ -108,6 +117,7 @@ public struct ReceiptReader: Sendable {
         func finish(_ draft: ReceiptDraft) -> ReceiptDraft {
             var draft = draft
             useTaxGroups(&draft)
+            useTaxRates(&draft)
             sortMarijuana(&draft)
             sortSoftware(&draft)
             return correctTax(draft)
@@ -263,6 +273,7 @@ public struct ReceiptReader: Sendable {
         let key = row.key
         func has(_ words: String...) -> Bool { words.contains { key.contains($0) } }
         if let id = Self.listedCharge(row, onPhoneBill: onPhoneBill) { return .fee(id) }
+        if Self.isSavings(row) || has("agerestricted", "valuedcustomer") { return .ignored }
         if has("retaildeliveryfe", "deliveryfeesco") { return .fee(FeeCheck.deliveryID) }
         if has("publicimp") || key.hasPrefix("pif") { return .fee(Self.improvementFeeID) }
         if has("retailsalesfe") || key.hasPrefix("rsf") { return .fee("centerra-rsf") }
@@ -276,12 +287,15 @@ public struct ReceiptReader: Sendable {
         if has("taxable", "taxexempt", "taxid", "nontax") { return .ignored }
         if has("totaltax") { return .totalTax }
         if has("tax") || key == "esd" { return .tax }
-        if has("total", "amountdue", "balancedue", "balancetopay") { return .total }
+        if has("total", "amountdue", "balancedue", "balancetopay") || key == "balance" { return .total }
         if key == "tip" || has("gratuity") { return .tip }
         if has("tender", "creditcard", "debit", "visa", "mastercard", "amex", "discover", "payment") { return .payment }
         if has("change", "cashback", "shipping", "yousaved", "giftcard", "authoriz") || ["cash", "credit"].contains(key) { return .ignored }
         return .item
     }
+
+    /// What a store card or coupon saved. Most stores print it beside a price that is already lower, so it isn't an item.
+    private static func isSavings(_ row: Row) -> Bool { (row.key.contains("savings") || row.key.contains("yousaved")) && (row.cents ?? 0) >= 0 }
 
     /// One line can cover two charges. They are split once the date is known.
     private static let sharedLines = ["bill-both": [FeeCheck.line911ID, FeeCheck.line988ID], "bill-all": [FeeCheck.line911ID, FeeCheck.line988ID, FeeCheck.lineTDAID],
@@ -386,7 +400,7 @@ public struct ReceiptReader: Sendable {
     /// Returns a score for how well the amounts fit together.
     private func readAmounts(_ rows: [Row], into draft: inout ReceiptDraft) -> Double {
         var subtotal: Int?, total: Int?, taxes: [Int] = [], totalTax: Int?, reachedTotals = false, score = 0.0, tips = 0
-        var nameless: Int?
+        var nameless: Int?, savings = 0
         if Self.isRegistration(rows) { return readRegistration(rows, into: &draft) }
         let words = rows.map { $0.text.lowercased() }
         let isUtilityBill = words.contains { $0.contains(/\b(kwh|therms?)\b/) } || rows.contains { Self.listedCharge($0, onPhoneBill: false) == FeeCheck.energyAssistanceID }
@@ -412,6 +426,8 @@ public struct ReceiptReader: Sendable {
                 continue
             }
             score += row.key.isEmpty ? -0.2 : 0.2
+            if let rate = Self.taxRate(row.text, tax: cents) { draft.taxRates.append(rate) }
+            if Self.isSavings(row), !reachedTotals { savings += cents }
             switch kind(of: row) {
             case .fee(let id):
                 draft.feeCents[id, default: 0] += cents
@@ -436,6 +452,8 @@ public struct ReceiptReader: Sendable {
                     reachedTotals = true
                 } else {
                     draft.items.append(.init(name: Self.itemName(row.label), cents: cents, category: .general))
+                    draft.items[draft.items.count - 1].taxLetter = row.text.firstMatch(of: /\d\s([A-Z])$/).map { String($0.1) }
+                    draft.items[draft.items.count - 1].isCutOff = row.text.contains(/(^|\s)\$?\.\d{2}(\s[A-Z])?$/)
                     // Some stores print a code, quantity and unit price, with the name on the next line.
                     nameless = row.key.count <= 3 && row.label.contains(/\d{5}|\$\s?\d/) ? draft.items.count - 1 : nil
                 }
@@ -450,6 +468,9 @@ public struct ReceiptReader: Sendable {
             // Fuel has no sales tax, so a pump receipt often doesn't mention any.
             if taxes.isEmpty, totalTax == nil, draft.items.count == 1, total == fuel.cents { taxes = [0] }
         }
+        // One line can have the whole tax, with its parts listed by rate further down.
+        let byRate = draft.taxRates.reduce(0) { $0 + $1.cents }
+        if draft.taxRates.count > 1, taxes.contains(byRate) { taxes = [byRate] }
         draft.taxCents = totalTax ?? (taxes.isEmpty ? nil : taxes.reduce(0, +))
         var fees = draft.feeCents.values.reduce(0, +)
         draft.taxLines = taxes
@@ -470,6 +491,19 @@ public struct ReceiptReader: Sendable {
         let totalsAgree = subtotal != nil && total != nil && draft.taxCents.map { [0, tips].contains(total! - subtotal! - $0 - fees) } == true
         if totalsAgree { score += 6 }
         if let subtotal, draft.items.reduce(0, { $0 + $1.cents }) == subtotal { score += 4 }
+
+        // Without a subtotal line, the total and the tax still show what the items come to.
+        if subtotal == nil, fuel == nil, let total, let tax = draft.taxCents, tax > 0, case let goods = total - tax - fees - tips, goods > 0, !draft.items.isEmpty {
+            func sum() -> Int { draft.items.reduce(0) { $0 + $1.cents } }
+            // Here the savings still had to be taken off.
+            if savings > 0, sum() - savings == goods { draft.items.append(.init(name: "Savings", cents: -savings, category: .general)) }
+            let cut = draft.items.indices.filter { draft.items[$0].isCutOff }
+            if cut.count == 1, case let missing = goods - sum(), missing > 0, missing < 100_00, missing.isMultiple(of: 100) {
+                draft.items[cut[0]].cents += missing
+                draft.doubts.append(.priceCorrected(draft.items[cut[0]].name))
+                score += 6
+            } else if sum() == goods { score = Self.fullScore }
+        }
 
         // With no tax line, everything adding up to the total means no tax was charged.
         let itemSum = draft.items.reduce(0) { $0 + $1.cents }
@@ -528,6 +562,13 @@ public struct ReceiptReader: Sendable {
         return abs(group.cents * group.rate - tax * 100_000) <= 100_000 ? group : nil
     }
 
+    /// Reads "2.250% Tax A 0.33", which doesn't say what it was charged on.
+    static func taxRate(_ text: String, tax: Int) -> ReceiptDraft.TaxRate? {
+        guard tax > 0, !text.contains("@"), let m = text.firstMatch(of: /^\W*(\d{1,2})\s?[.,]\s?(\d{1,3})\s*%/), let whole = Int(m.1), (1...15).contains(whole),
+              let part = Int(m.2 + String(repeating: "0", count: 3 - m.2.count)) else { return nil }
+        return .init(rate: whole * 1000 + part, cents: tax)
+    }
+
     /// Finds the state's gun and ammunition tax when the receipt doesn't name it clearly.
     private func findAmmunitionTax(_ draft: inout ReceiptDraft, today: TaxDate) {
         // Without a readable date, only a tax the receipt names counts.
@@ -556,6 +597,50 @@ public struct ReceiptReader: Sendable {
         else if let i = draft.items.firstIndex(where: { fits($0.cents, paid) }) { draft.items[i].category = .ammunition }
     }
 
+    private func rates(in place: String, on date: TaxDate) -> [ItemCategory: Int] {
+        Dictionary(uniqueKeysWithValues: [ItemCategory.general, .groceries, .preparedFood].compactMap { c in
+            let test = Receipt(date: date, placeID: place, lines: [.init(category: c, cents: 100_000)], printedTaxCents: 0)
+            guard let result = try? engine.breakdown(of: test), result.unverifiedItems.isEmpty else { return nil }
+            return (c, result.expectedLowCents)
+        })
+    }
+
+    /// Tells food from other goods by the tax at each rate, and by the letters beside the prices.
+    /// Some stores print food's rate on everything, and the rest of the rate on other goods.
+    private func useTaxRates(_ draft: inout ReceiptDraft) {
+        guard !draft.taxRates.isEmpty, !draft.typesAreSettled, draft.feeCents[FeeCheck.exciseID] == nil, let date = draft.date, let place = draft.placeID,
+              draft.taxRates.reduce(0, { $0 + $1.cents }) == draft.taxCents, (1...14).contains(draft.items.count),
+              draft.items.allSatisfy({ $0.cents > 0 && [.general, .groceries, .preparedFood].contains($0.category) }) else { return }
+        let known = rates(in: place, on: date)
+        guard let high = known[.general], let low = known[.groceries], high > low else { return }
+        func near(_ a: Int, _ b: Int) -> Bool { abs(a - b) <= 5 }
+        let isStacked = draft.taxRates.contains { near($0.rate, high - low) }, all = draft.items.reduce(0) { $0 + $1.cents }
+        guard draft.taxRates.allSatisfy({ near($0.rate, high) || near($0.rate, low) || near($0.rate, high - low) }) else { return }
+        func fits(_ food: Set<Int>) -> Bool {
+            let foodCents = food.reduce(0) { $0 + draft.items[$1].cents }, goods = all - foodCents
+            var bases = isStacked ? [(high - low, goods), (low, all)] : [(high, goods), (low, foodCents)]
+            bases.removeAll { $0.0 == 0 || $0.1 == 0 }
+            return bases.count == draft.taxRates.count && bases.allSatisfy { base in
+                draft.taxRates.contains { near($0.rate, base.0) && abs(base.1 * $0.rate - $0.cents * 100_000) <= 100_000 }
+            }
+        }
+        func subsets(_ groups: [[Int]]) -> [Set<Int>] { (0..<(1 << groups.count)).map { mask in Set(groups.indices.filter { mask >> $0 & 1 == 1 }.flatMap { groups[$0] }) }.filter(fits) }
+        let items = Array(draft.items.indices), letters = Dictionary(grouping: items) { draft.items[$0].taxLetter ?? "" }
+        // Every item with the same letter is taxed alike.
+        var found = letters[""] == nil ? subsets(Array(letters.values)) : []
+        if found.count != 1 { found = subsets(items.map { [$0] }) }
+        if found.count > 1 {
+            func agreement(_ food: Set<Int>) -> Int { items.count { food.contains($0) == (draft.items[$0].category == .groceries) } }
+            let most = found.map(agreement).max()
+            found = found.filter { agreement($0) == most }
+        }
+        guard found.count == 1 else { return }
+        for i in items {
+            if found[0].contains(i) { draft.items[i].category = .groceries } else if draft.items[i].category == .groceries { draft.items[i].category = .general }
+        }
+        draft.typesAreSettled = true
+    }
+
     /// Sorts the items by the rates on the tax lines, which are more reliable than their names.
     private func useTaxGroups(_ draft: inout ReceiptDraft) {
         guard !draft.taxGroups.isEmpty, draft.items.allSatisfy({ $0.cents > 0 }), draft.feeCents[FeeCheck.exciseID] == nil,
@@ -566,13 +651,7 @@ public struct ReceiptReader: Sendable {
             let rest = total - tax - draft.tipCents - draft.feeCents.values.reduce(0, +) - groups[0].cents
             if rest > 0 { groups.append(.init(cents: rest, rate: 0)) }
         }
-        func rates(in place: String) -> [ItemCategory: Int] {
-            Dictionary(uniqueKeysWithValues: [ItemCategory.general, .groceries, .preparedFood].compactMap { c in
-                let test = Receipt(date: date, placeID: place, lines: [.init(category: c, cents: 100_000)], printedTaxCents: 0)
-                guard let result = try? engine.breakdown(of: test), result.unverifiedItems.isEmpty else { return nil }
-                return (c, result.expectedLowCents)
-            })
-        }
+        func rates(in place: String) -> [ItemCategory: Int] { self.rates(in: place, on: date) }
         if draft.placeID == nil, draft.doubts.contains(.noPlace), groups.count > 1 {
             // Hundreds of towns share the same rates, so this only looks at the cities covered by hand.
             let matches = places.filter { place in
@@ -677,7 +756,8 @@ public struct ReceiptReader: Sendable {
 
     static func itemName(_ label: String) -> String {
         // A leading "T" marks a taxed item.
-        let name = label.replacing(/^\s*T\s+/, with: "").trimmingCharacters(in: CharacterSet(charactersIn: " -+*.:_"))
+        // Some print a dash and a dollar sign between the name and the price.
+        let name = label.replacing(/^\s*T\s+/, with: "").replacing(/\s*-\s*\$\s*$/, with: "").trimmingCharacters(in: CharacterSet(charactersIn: " -+*.:_"))
         return name.count > 60 ? String(name.prefix(59)) + "…" : name
     }
 
@@ -716,7 +796,9 @@ public struct ReceiptReader: Sendable {
     private func readPlace(_ rows: [Row], into draft: inout ReceiptDraft) {
         // Names with a note in parentheses are areas, which no receipt prints.
         let cities = places.filter { ($0.localFees ?? []).isEmpty && $0.partOf == nil && !$0.name.contains("(") }
-        let lines = rows.flatMap { $0.boxes.map(\.text) }
+        let lines = rows.flatMap { $0.boxes.map { $0.text.replacing(/(?i)\bft\.?\s*(?=(collins|lupton|morgan)\b)/, with: "Fort ")
+            // A tilted photo can lose or garble the first part, such as "F1." or ". ".
+            .replacing(/(?i)^.{0,4}?\b(?=(collins|lupton|morgan),?\s+co\b)/, with: "Fort ") } }
         let address = /([A-Za-z][A-Za-z .]*?),?\s+CO\.?\s+\d{5}/
         let addressed = lines.compactMap { $0.firstMatch(of: address).map { String($0.1).trimmingCharacters(in: .whitespaces) } }
         // A street can share a city's name, so use the last one. "Boulder County" isn't Boulder.
@@ -744,12 +826,15 @@ public struct ReceiptReader: Sendable {
         func reliableCity(in text: String, isBeforeState: Bool = false) -> Place? { city(in: text, isBeforeState: isBeforeState).flatMap { !commonNames.contains($0.id) || isWhereACityIs($0.name, in: text) ? $0 : nil } }
 
         if let place = addressed.lazy.compactMap({ reliableCity(in: $0, isBeforeState: true) }).first { draft.placeID = place.id }
+        else if let place = addressed.lazy.compactMap({ Self.nearest($0, in: cities) }).first { draft.placeID = place.id; draft.doubts.append(.garbledPlace) }
         else if let other = addressed.first { draft.doubts.append(.unsupportedCity(other.capitalized)) }
         else if let place = lines.lazy.compactMap({ reliableCity(in: $0) }).first { draft.placeID = place.id }
         else { draft.doubts.append(.noPlace) }
 
         findFeeArea(lines, into: &draft)
 
+        // Its logo is a drawing, but its savings lines have the name.
+        if lines.contains(where: { $0.contains(/(?i)\bsooper (card|savings)\b/) }) { draft.merchant = "King Soopers"; return }
         for store in ["Amazon", "Walmart", "Target", "Costco", "King Soopers", "Safeway", "Home Depot", "Trader Joe's", "Murdoch's", "Uber", "Lyft"]
         where lines.contains(where: { $0.replacing("’", with: "'").range(of: "\\b\(store)\\b", options: [.regularExpression, .caseInsensitive]) != nil }) { draft.merchant = store; return }
         if draft.items.contains(where: \.category.isFuel), let name = Self.stationName(rows) { draft.merchant = name; return }
@@ -759,6 +844,27 @@ public struct ReceiptReader: Sendable {
             let name = line[..<range.lowerBound].trimmingCharacters(in: CharacterSet(charactersIn: " -,|#"))
             if name.count > 2 { draft.merchant = name; return }
         }
+    }
+
+    /// The one place whose name is within two letters of a misread one. Short names are too much alike for this.
+    private static func nearest(_ text: String, in cities: [Place]) -> Place? {
+        func letters(_ s: String) -> [Character] { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).filter { $0.isASCII && $0.isLetter } }
+        let read = letters(text)
+        guard read.count >= 8 else { return nil }
+        func edits(to name: [Character]) -> Int {
+            guard abs(name.count - read.count) <= 2 else { return 9 }
+            var row = Array(0...name.count)
+            for (i, a) in read.enumerated() {
+                var last = row[0]
+                row[0] = i + 1
+                for (j, b) in name.enumerated() { (last, row[j + 1]) = (row[j + 1], min(last + (a == b ? 0 : 1), row[j] + 1, row[j + 1] + 1)) }
+            }
+            return row[name.count]
+        }
+        let close = cities.filter { place in
+            [place.name, place.name.replacing(/^Fort\s/, with: "Ft ")].contains { let name = letters($0); return name.count >= 8 && edits(to: name) <= 2 }
+        }
+        return close.count == 1 ? close[0] : nil
     }
 
     /// A shopping center with its own fees shares its city's name, so look for its fees or its own name.

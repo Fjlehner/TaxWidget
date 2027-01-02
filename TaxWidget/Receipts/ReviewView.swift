@@ -93,10 +93,11 @@ struct ReviewView: View {
                     }
                     .onDelete { form.items.remove(atOffsets: $0) }
                     Button("Add item", systemImage: "plus") { form.items.append(.init()) }
+                    if !form.items.isEmpty { sum("Subtotal before tax", form.subtotalCents) }
                 } header: { Text("Items, before tax") } footer: {
                     if form.needsGallons { Text("Enter the gallons to continue. Gas and diesel are taxed by the gallon.").foregroundStyle(.orange) }
                     else if form.items.contains(where: { $0.category.isFuel }) { Text("Gas and diesel are taxed by the gallon, and those taxes are already in the price.") }
-                    else if !form.items.isEmpty { Text("Items add up to \(form.subtotalCents.dollars). The type matters: groceries, restaurant food, rides and cigarettes can be taxed differently." + (doubts.contains(.typesFromAI) ? " \(message(.typesFromAI))" : "")) }
+                    else if !form.items.isEmpty { Text("The type matters: groceries, restaurant food, rides and cigarettes can be taxed differently." + (doubts.contains(.typesFromAI) ? " \(message(.typesFromAI))" : "")) }
                 }
                 Section {
                     if !isTaxMissing { taxField }
@@ -116,10 +117,16 @@ struct ReviewView: View {
                             }
                         }
                     }
-                    HStack { Text("Total paid").accessibilityHidden(true); Spacer(); MoneyField("Total paid", cents: $form.totalCents) }
+                    if let added = form.addedCents, form.hasAmounts { sum("Total with taxes", added) }
+                    HStack { Text("Total on the receipt").accessibilityHidden(true); Spacer(); MoneyField("Total on the receipt", cents: $form.totalCents) }
                 } header: { Text(marking: chargesTitle) } footer: {
                     if form.taxCents == nil && !isTaxMissing { Text("Enter the sales tax to continue. If none was charged, enter 0.").foregroundStyle(.orange) }
-                    else if !listed.isEmpty { Text(TaxRules.listedChargeHint) }
+                    else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if form.hasAmounts, let note = TaxRules.totalNote(added: form.addedCents, printed: form.totalCents) { Text(note).foregroundStyle(.orange) }
+                            if !listed.isEmpty { Text(TaxRules.listedChargeHint) }
+                        }
+                    }
                 }
                 if !form.isRide {
                     Section {
@@ -152,6 +159,11 @@ struct ReviewView: View {
             (same.taxCents, same.taxIsEstimated, same.merchant, same.isBusiness) = (new.taxCents, new.taxIsEstimated, new.merchant, new.isBusiness)
             if isTaxMissing && same != new { updateMissingTax() }
         }
+    }
+
+    /// Worked out from the fields above it, so it can't be edited.
+    private func sum(_ name: String, _ cents: Int) -> some View {
+        LabeledContent { Text(cents.dollars).monospacedDigit().foregroundStyle(.primary) } label: { Text(name) }.fontWeight(.semibold)
     }
 
     private var taxField: some View {
@@ -260,9 +272,10 @@ struct ReviewView: View {
         case .itemsDoNotMatchSubtotal: "The items don't add up to the subtotal."
         case .taxFromTotal: "The tax line wasn't readable. The tax shown is the total minus the subtotal."
         case .taxCorrected(let old): "The sales tax looked like \(old.dollars), but the total and the tax rates point to a misread digit, so it was corrected."
-        case .priceCorrected(let name): "The price of \"\(name)\" was corrected to match the subtotal."
+        case .priceCorrected(let name): "The price of \"\(name)\" was corrected so the items add up to the amount paid."
         case .priceFilledIn(let name): "The price of \"\(name)\" wasn't readable, so it was worked out from the tax lines."
         case .placeFromRates: "The city wasn't readable, so it was picked by the tax rates. Check that it's right."
+        case .garbledPlace: "The city was hard to read. Check that it's right."
         case .groupedByRate: "Some items weren't readable, so they are grouped by the tax rates on the receipt."
         case .typesFromAI: "Apple Intelligence on your iPhone picked some of these types, so check them."
         case .amountsFromAI: "Apple Intelligence on your iPhone read these items and amounts. They add up to the total, but check the names and prices."

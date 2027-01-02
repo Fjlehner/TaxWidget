@@ -22,11 +22,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -113,7 +115,7 @@ import java.time.ZoneOffset
                     }
                 }
             }
-        } + { Action("Add item", R.drawable.ic_add) { edit { optJSONArray("items")?.put(newItem()) ?: put("items", JSONArray().put(newItem())) } } })
+        } + { Action("Add item", R.drawable.ic_add) { edit { optJSONArray("items")?.put(newItem()) ?: put("items", JSONArray().put(newItem())) } } } + listOfNotNull(r.cents("subtotalCents")?.let { { Sum("Subtotal before tax", it) } }))
 
         // One that is on screen stays there at zero while its amount is being typed.
         val addable = r.getJSONArray("addableCharges").objects()
@@ -127,8 +129,10 @@ import java.time.ZoneOffset
             }
         }
         val needsTax = !isTaxMissing && taxNote.isNotEmpty()
-        Card(r.marked("chargesTitle"), if (needsTax) taxNote else r.marked("chargesNote"), if (needsTax) warning else look.faint,
-            (if (isTaxMissing) emptyList() else listOf(taxRow)) + fees + listOfNotNull<@Composable () -> Unit>(if (addable.isEmpty()) null else { { Action("Add a state charge", R.drawable.ic_add) { picking = Picking.Charge } } }) + { Amount(AnnotatedString("Total paid"), form.cents("totalCents"), fills) { edit { put("totalCents", it ?: JSONObject.NULL) } } })
+        val totalNote = r.marked("totalNote")
+        Card(r.marked("chargesTitle"), if (needsTax) taxNote else totalNote.ifEmpty { r.marked("chargesNote") } as AnnotatedString, if (needsTax || totalNote.isNotEmpty()) warning else look.faint,
+            (if (isTaxMissing) emptyList() else listOf(taxRow)) + fees + listOfNotNull<@Composable () -> Unit>(if (addable.isEmpty()) null else { { Action("Add a state charge", R.drawable.ic_add) { picking = Picking.Charge } } },
+                r.cents("addedCents")?.let { { Sum("Total with taxes", it) } }) + { Amount(AnnotatedString("Total on the receipt"), form.cents("totalCents"), fills) { edit { put("totalCents", it ?: JSONObject.NULL) } } })
         if (r.has("deliveryNote")) Card(footer = r.marked("deliveryNote"), rows = listOf({
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text("This was delivered")
@@ -167,23 +171,31 @@ private fun JSONObject.name(list: String, id: String) = getJSONArray(list).objec
     Dollars(name.text, cents, fills, change)
 }
 
+/** Worked out from the fields above it, so it can't be edited. */
+@Composable private fun Sum(name: String, cents: Int) = Row(rowPadding, Arrangement.spacedBy(12.dp)) {
+    Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+    Text(plain(cents), style = money, fontWeight = FontWeight.SemiBold)
+}
+
 @Composable private fun Words(hint: String, start: String, change: (String) -> Unit) {
     var text by remember { mutableStateOf(start) }
     BasicTextField(text, { text = it; change(it) }, Modifier.fillMaxWidth().semantics { contentDescription = hint }, textStyle = body.copy(color = look.text), singleLine = true, cursorBrush = SolidColor(look.accent),
         decorationBox = { field -> if (text.isEmpty()) Text(hint, color = look.faint); field() })
 }
 
+/** Typing replaces the old amount instead of landing in the middle of it. Waits for the tap to place its cursor, which would undo the selection. */
+@Composable private fun SelectAll(isFocused: Boolean, select: () -> Unit) = LaunchedEffect(isFocused) { if (isFocused) { delay(80); select() } }
+
 /** Edits an amount in dollars and passes on whole cents with every keystroke. */
 @Composable private fun Dollars(label: String, cents: Int?, fills: Int, change: (Int?) -> Unit) {
     var text by remember(fills) { mutableStateOf(TextFieldValue(cents?.let(::plain) ?: "")) }
     var isFocused by remember { mutableStateOf(false) }
+    SelectAll(isFocused) { text = text.copy(selection = TextRange(0, text.text.length)) }
     BasicTextField(text, { new ->
         val isEdit = new.text != text.text
         text = new
         if (isEdit) change(parse(new.text))
     }, Modifier.width(110.dp).semantics { contentDescription = label }.onFocusChanged {
-        // Typing replaces the old amount instead of landing in the middle of it.
-        if (it.isFocused && !isFocused) text = text.copy(selection = TextRange(0, text.text.length))
         if (!it.isFocused && isFocused) text = TextFieldValue(cents?.let(::plain) ?: "")
         isFocused = it.isFocused
     }, textStyle = money.copy(color = look.text), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), cursorBrush = SolidColor(look.accent),
@@ -195,12 +207,12 @@ private fun JSONObject.name(list: String, id: String) = getJSONArray(list).objec
     fun plain(n: Int?) = n?.let { "${it / 1000}.${(it % 1000).toString().padStart(3, '0')}" } ?: ""
     var text by remember { mutableStateOf(TextFieldValue(plain(thousandths))) }
     var isFocused by remember { mutableStateOf(false) }
+    SelectAll(isFocused) { text = text.copy(selection = TextRange(0, text.text.length)) }
     BasicTextField(text, { new ->
         val isEdit = new.text != text.text
         text = new
         if (isEdit) change(new.text.replace(',', '.').toBigDecimalOrNull()?.takeIf { it.signum() > 0 && it < 1000.toBigDecimal() }?.movePointRight(3)?.setScale(0, java.math.RoundingMode.HALF_UP)?.toInt())
     }, Modifier.width(110.dp).semantics { contentDescription = "Gallons" }.onFocusChanged {
-        if (it.isFocused && !isFocused) text = text.copy(selection = TextRange(0, text.text.length))
         if (!it.isFocused && isFocused) text = TextFieldValue(plain(thousandths))
         isFocused = it.isFocused
     }, textStyle = money.copy(color = look.text), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), cursorBrush = SolidColor(look.accent),
