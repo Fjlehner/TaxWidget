@@ -169,6 +169,25 @@ Rates through 2019 come from the state's [History of Local Sales/Use Taxes][9] (
 - **Scanning.** Many towns are named after common words, such as Eagle, Golden and Center, so the scanner takes a town only right before "CO" or "Colorado". Unincorporated communities that aren't in the tables have to be picked by county.
 - **Not included:** lodging taxes, city marijuana, tobacco and restaurant taxes outside the cities researched by hand, and shopping center charges the app didn't already have. The edges of some fire districts aren't confirmed (West Metro in Edgewater, Morrison and Golden; Hotchkiss in Crawford; Clifton), so both versions can be picked.
 
+## Bills, rentals and registrations (January 1, 2027)
+
+These are in `listedCharges` in `colorado.json`. The app reads them from the receipt or the person adds them by hand, and it checks the amount where the state publishes one. Each has its law, alleged purpose and votes where records exist. They have only been tested with made-up bills.
+
+- **Stores and rentals:** the [daily vehicle rental and congestion impact charges](https://tax.colorado.gov/motor-vehicle-daily-rental-fee), [waste tires](https://cdphe.colorado.gov/hm/wastetires), [paint](https://www.paintcare.org/fee-increase-in-colorado/) and [prepaid phone cards](https://tax.colorado.gov/prepaid-wireless-charge). Individual votes on the 2009 rental car law and the 2014 paint law are not confirmed.
+- **Phone bills:** the [state and local 911, 988 and disability access surcharges](https://puc.colorado.gov/telecom-surcharges-consumer-information). Local 911 amounts differ by area, so the app doesn't check those.
+- **Utility bills:** the Energy Assistance System Benefit Charge.
+- **Vehicle registrations:** [ownership tax, road and bridge safety surcharges, and electric vehicle charges](https://dmv.colorado.gov/taxes-and-fees), plus the [Keep Colorado Wild Pass](https://cpw.state.co.us/keep-colorado-wild-pass).
+
+## Tax lines and alcohol (January 1, 2027)
+
+- **Sales tax listed by rate.** Some stores print lines such as "Tax A" and "Tax B". The app keeps the letter, rate and amount, and works out what each was charged on and who got it (`PrintedTaxes.swift`). Stores do it two ways: food's rate on everything plus the rest of the rate on other goods, or one full rate for each kind. The lines are shown only when they add up to the sales tax, and explained only when the items fit.
+- **Alcohol.** The state doesn't count it as food for home consumption, so it pays the full sales tax rate. In Fort Collins in 2026 that is 8.3%, against 2.25% for groceries. The scanner goes by the name or an "Age Restricted" line, and asks the person to check when it has only that line.
+- **Liquor Tax.** The state's [Liquor Tax](https://content.leg.colorado.gov/agencies/legislative-council-staff/liquor-tax) is 8¢ a gallon on beer and hard cider, 8.33¢ a liter on most wine and 60.26¢ a liter on spirits. The maker or the first Colorado business to receive it pays. Receipts don't show the volume, so the app names it without an amount and leaves it out of totals.
+
+## How legislators got their seats (December 31, 2026)
+
+Vote boxes say whether a legislator was elected or appointed, and how many votes they last won by (`seatRecords` in `colorado.json`). Margins come from the Secretary of State's official results, which the app covers from 2018.
+
 ## Learned from the first real receipts
 
 - **Fees that look like taxes.** Centerra in Loveland adds a 1.25% public improvement fee and a 1% retail sales fee. They are not taxes, but they are taxed. The app shows them separately, and the city's own rate is lower there (1.75% instead of 3%).
@@ -200,7 +219,7 @@ Rates through 2019 come from the state's [History of Local Sales/Use Taxes][9] (
 - **Public pages.** TaxWidget-privacy has a separate policy and app page for each version: `PRIVACY-iOS.md`, `README-iOS.md`, `PRIVACY-Android.md` and `README-Android.md`. `README.md` points to all four. The iOS app links to the repository itself, the Android app to `PRIVACY-Android.md`, so keep that name.
 - **iOS privacy policy.** Public at https://github.com/Fjlehner/TaxWidget-privacy and linked from the home screen, with or without receipts. Update each version's policy whenever what that app stores or sends changes.
 - **Release builds.** One version and build number for the app and both extensions, at the top of `TaxWidget/project.yml`. Raise the build number for every upload. Each part has a `PrivacyInfo.xcprivacy`: no tracking, no data collected, and saved settings (reason CA92.1) in the app only. The app declares no non-exempt encryption. Update these if the app ever goes online.
-- **App ID.** `com.flehnerz.COtaxwidget` since December 30, 2026 (before that, the placeholder `com.example.taxwidget`). The widget and share sheet add `.widget` and `.share`. Version 0.1 (build 1) was uploaded to App Store Connect on December 30, 2026, so the ID is now permanent and the next upload must be build 2 or higher.
+- **App ID.** `com.flehnerz.COtaxwidget` since December 30, 2026 (before that, the placeholder `com.example.taxwidget`). The widget and share sheet add `.widget` and `.share`. Version 0.1 (build 1) was uploaded to App Store Connect on December 30, 2026, so the ID is now permanent. Each upload needs a higher build number than the last.
 - **Totals by month:** the home screen total can be switched from all time to any month or year that has receipts, and the receipts below follow it. "Month by month" charts a year and opens any month. Months go by the date on the receipt; receipts with no date count only in the all-time total.
 - **What each tax cost you:** for all time or any month or year, each tax and charge added since 2008 with what it cost across the receipts, its law, alleged purpose and votes, most expensive first. Below come shopping center charges, what the older rates still cost (from 2008, or from 2024 at Centerra, where the records begin later), and anything that couldn't be tied to a law. The lines add up to the total. It can be shared as a set of images, signed like the thank-you images: the total first, then three taxes to a page. The set names the most expensive six taxes, or any the person picks, with who approved each. The rest are added together so the images still add up. They never show stores, dates or items; a month or year appears only as "in one month" or "in one year".
 - **Upcoming changes:** the home screen lists every tax change on the next date for the person's city, which is the one on most of their receipts unless they pick another. It opens a list of the year's changes with amounts, laws, alleged purposes and votes, the sales tax on $100 after each date, and what their own receipts would cost at the later rates. From November the list moves to the next year. It covers sales tax, gas, delivery, app rides, cigarettes, tobacco and nicotine, but not income or property tax. The delivery and ride amounts for July 2027 aren't published yet; the state must do so by April 15.
@@ -268,7 +287,8 @@ Step 1 comes first because it proves the hard part. Ten to twenty real Colorado 
 - Exact rail district boundaries. The [rate tracker][5] lists 31 municipalities, including Denver, Boulder, Colorado Springs, Fort Collins, and Pueblo, plus seven Sterling Ranch metro districts
 - How each home-rule city treats software from January 1
 - 2027 rates for the home-rule cities
-- Rules for lodging and car rental (not yet researched)
+- Rules for lodging (not yet researched), and local taxes on car rentals. The state's own rental charges are covered
+- Who voted for the Liquor Tax, and when its current rates began
 - Marijuana: Loveland's start date, whether Wheat Ridge has a tax of its own, and how real receipts print these taxes
 
 [1]: https://tax.colorado.gov/sales-tax-rate-changes
