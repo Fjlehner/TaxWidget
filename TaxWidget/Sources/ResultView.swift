@@ -16,6 +16,7 @@ struct ResultView: View {
                     summary(result)
                     ForEach(taxEngine.stateTaxStarting(after: receipt), id: \.category) { taxStart($0) }
                     whoGotIt(result)
+                    if let printed = taxEngine.printedTaxes(saved.form.printedTaxes, in: receipt) { printedTaxes(printed) }
                     let excise = result.fees.filter { $0.id == FeeCheck.exciseID }, support = result.fees.filter { $0.id == FeeCheck.driverSupportID }
                     let other = result.fees.filter { FeeCheck.otherChargeIDs.contains($0.id) }
                     let official = result.fees.filter { ![FeeCheck.exciseID, FeeCheck.driverSupportID].contains($0.id) && !FeeCheck.otherChargeIDs.contains($0.id) }
@@ -117,6 +118,21 @@ struct ResultView: View {
         } header: { Text("Who got the sales tax") } footer: {
             if r.printedTaxCents != 0 { Text("\(isEstimated ? "The receipt doesn't show the sales tax, so it is estimated." : "The sales tax comes from the receipt.") The split is calculated from the rates on that date.") }
         }
+    }
+
+    /// The receipt's own tax lines, such as Tax A and Tax B.
+    private func printedTaxes(_ printed: PrintedTaxes) -> some View {
+        Section {
+            ForEach(Array(printed.lines.enumerated()), id: \.offset) { _, line in
+                LabeledContent {
+                    Text(line.tax.cents.dollars).monospacedDigit()
+                } label: {
+                    Text(line.tax.nameAndRate)
+                    if let detail = line.detail { Text(detail) }
+                }
+            }
+            if let why = printed.explanation { Text(why).font(.subheadline) }
+        } header: { Text("The sales tax lines on the receipt") } footer: { Text(PrintedTaxes.footer) }
     }
 
     /// Each charge in the pump price, with the law behind it.
@@ -240,6 +256,8 @@ struct HiddenTaxSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if let pack = rate.packCents {
                         Text("\(whoCharges) \(rate.amount) for each pack of 20 cigarettes\(next). A carton of 10 packs is \((pack * 10).dollars).")
+                    } else if let volume = rate.perVolume {
+                        Text("The state charges the \(tax.payer ?? "distributor") \(volume).")
                     } else {
                         Text("The state charges the \(tax.payer ?? "distributor") \(rate.amount) of \(tax.basis ?? "the manufacturer's list price")\(next).")
                     }
@@ -251,7 +269,7 @@ struct HiddenTaxSection: View {
                 .font(.subheadline)
                 ChargeLawView(law: tax.law(on: date), paidCents: 0)
             } header: { Text(tax.jurisdiction == nil ? "Hidden in the price" : "City tax") } footer: {
-                Text((rate.packCents == nil ? "Receipts don't show \(tax.basis == nil ? "the list price" : "that amount"), so the exact amount isn't known and isn't in the total above. "
+                Text((rate.packCents == nil ? "Receipts don't show \(rate.perVolume != nil ? "the volume" : tax.basis == nil ? "the list price" : "that amount"), so the exact amount isn't known and isn't in the total above. "
                       : "The app doesn't count packs, so this isn't in the total above. ") + tax.footnote)
             }
         }
@@ -260,7 +278,7 @@ struct HiddenTaxSection: View {
 
 extension HiddenTax.Rate {
     /// "56%", or "$2.24" for a pack.
-    var amount: String { packCents?.dollars ?? (Double(ratePer100k ?? 0) / 100_000).formatted(.percent.precision(.fractionLength(0...1))) }
+    var amount: String { perVolume ?? packCents?.dollars ?? (Double(ratePer100k ?? 0) / 100_000).formatted(.percent.precision(.fractionLength(0...1))) }
     func basis(_ tax: HiddenTax) -> String { packCents == nil ? "of \(tax.basis ?? "the manufacturer's list price")" : "a pack" }
 }
 

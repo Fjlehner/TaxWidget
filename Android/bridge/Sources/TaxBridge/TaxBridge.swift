@@ -31,6 +31,8 @@ struct Form: Codable, Equatable {
     var taxCents: Int?
     var taxIsEstimated: Bool?
     var feeCents: [String: Int] = [:]
+    /// The sales tax by rate, when the receipt lists it that way.
+    var printedTaxes: [PrintedTax]?
     var isDelivery = false
     var totalCents: Int?
     /// True when tagged small business. Missing on personal receipts and on ones saved before this was added.

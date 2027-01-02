@@ -154,7 +154,7 @@ private func groceryLines(_ items: [String]) throws -> ReceiptDraft {
 
 @Test func groceriesAreSortedByTheTaxLines() throws {
     let d = try groceryLines(["BURRITOS CARNE ASADA $6.49", "PASTA SAUCE $3.99", "PASTA GOMITONI $2.49", "T RED WINE $4.99", "T MERLOT $4.49"])
-    #expect(d.items.map(\.category) == [.groceries, .groceries, .groceries, .general, .general])
+    #expect(d.items.map(\.category) == [.groceries, .groceries, .groceries, .alcohol, .alcohol])
     #expect(d.items[3].name == "RED WINE" && d.merchant == "King Soopers")
     #expect(d.taxCents == 108 && d.feeCents == [FeeCheck.bagID: 10] && d.totalCents == 2363 && d.doubts.isEmpty)
 }
@@ -163,7 +163,7 @@ private func groceryLines(_ items: [String]) throws -> ReceiptDraft {
 @Test func missingGroceryPriceComesFromTheTaxLines() throws {
     let d = try groceryLines(["BURRIIOS CARNE ADAUA $6.49", "PASTA SAUCE", "PASTA GOMITONI $2.49", "1 RED WINE $4. ,99", "1 MERLOT $4.49"])
     #expect(d.items.map(\.cents) == [649, 249, 499, 449, 399])
-    #expect(d.items.map(\.category) == [.groceries, .groceries, .general, .general, .groceries])
+    #expect(d.items.map(\.category) == [.groceries, .groceries, .alcohol, .alcohol, .groceries])
     #expect(d.items.last?.name == "PASTA SAUCE" && d.doubts == [.priceFilledIn("PASTA SAUCE")])
 }
 

@@ -3971,6 +3971,29 @@
       "footnote": "The tax applies only to products that contain nicotine, and the rate is half for those the FDA has authorized as modified risk, including some Zyn pouches. Sales tax is charged on the whole price."
     },
     {
+      "id": "co-liquor",
+      "name": "Liquor Tax",
+      "appliesTo": [
+        "alcohol"
+      ],
+      "payer": "maker, or the first Colorado business to receive it,",
+      "source": "https://content.leg.colorado.gov/agencies/legislative-council-staff/liquor-tax",
+      "rates": [
+        {
+          "from": "2008-01-01",
+          "perVolume": "8¢ a gallon for beer and hard cider, 8.33¢ a liter for most wine and 60.26¢ a liter for spirits",
+          "note": "For beer, that is a little under 1¢ for each 12 ounces."
+        }
+      ],
+      "reason": {
+        "title": "the state's Liquor Tax",
+        "authority": "a 1935 law, passed when the state first allowed alcohol sales after Prohibition. Who voted for it isn't confirmed",
+        "purpose": "General state spending, by way of the Old Age Pension Fund",
+        "source": "https://content.leg.colorado.gov/agencies/legislative-council-staff/liquor-tax"
+      },
+      "footnote": "Sales tax is charged on the whole price. The federal government has its own tax on alcohol, which isn't shown here."
+    },
+    {
       "id": "co-marijuana-excise",
       "name": "Retail Marijuana Excise Tax",
       "appliesTo": [

@@ -18,6 +18,11 @@ enum SampleReceipts {
             draft.items = [.init(name: "Vape", cents: 2299, category: .vape)]
             return draft
         }
+        // -beerReview YES opens it with beer and food, and the tax listed by rate.
+        if isOn, UserDefaults.standard.bool(forKey: "beerReview") {
+            let rows = ["CORNER GROCERY", "PEAK CANS 6PK 8.00 T", "Age Restricted: 21", "CRUNCHY SNACK 6.49 B", "TAX 0.81", "BALANCE 15.30", "FT. COLLINS CO 80524", "2.250% Tax A 0.33", "6.050% Tax B 0.48", "TOTAL TAX 0.81", "11/14/2026"]
+            return ReceiptReader(rules: taxEngine.rules).read(rows.enumerated().map { TextBox($0.element, x: 0.1, y: Double($0.offset) * 0.03, width: 0.8, height: 0.02) }, today: TaxDate("2027-01-01")!)
+        }
         // -noTax YES opens it with no tax, city or date found. -noTaxTotal adds a total, in cents.
         if isOn, UserDefaults.standard.bool(forKey: "noTax") {
             var draft = ReceiptDraft()
@@ -70,6 +75,13 @@ enum SampleReceipts {
             var missed = ammo
             missed.merchant = "Older receipt"; missed.items[0].category = .general; missed.feeCents = [:]
             return [try form("Grocery store", "fort-collins", "2026-12-21", .groceries, 80_00), ammo, missed]
+        }
+        // -beer YES adds a receipt with beer and food, and the tax listed by rate.
+        if UserDefaults.standard.bool(forKey: "beer") {
+            var mixed = try form("Grocery store", "fort-collins", "2026-11-14", .alcohol, 8_00)
+            mixed.items.append(.init(name: "Snacks", cents: 6_49, category: .groceries))
+            (mixed.taxCents, mixed.totalCents, mixed.printedTaxes) = (81, 15_30, [.init(letter: "A", ratePer100k: 2250, cents: 33), .init(letter: "B", ratePer100k: 6050, cents: 48)])
+            return [mixed]
         }
         // -software YES adds a subscription, which the state taxes from 2027.
         if UserDefaults.standard.bool(forKey: "software") {

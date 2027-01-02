@@ -13,22 +13,23 @@ private func read(_ rows: [(String, String)], tilt: Double = 0) throws -> Receip
 }
 private let end = [("TAX", "0.81"), ("**** BALANCE", "15.30"), ("FT. COLLINS CO 80524", ""), ("CREDIT Purchase", ""), ("CREDIT", "15.30"), ("CHANGE", "0.00"), ("2.250% Tax A", "0.33"), ("6.050% Tax B", "0.48"),
                    ("TOTAL TAX", "0.81"), ("TOTAL NUMBER OF ITEMS SOLD =", "3"), ("Card Coupon Savings", "$2.50"), ("Total Coupon Savings", "$2.50"), ("11/14/26 02:15pm", ""), ("Annual Card Savings $88.10", "")]
-private let items = [("GARDEN GLOVES-$", "4.00 T"), ("Age Restricted: 21", ""), ("SC CARD SAVINGS", "1.25"), ("DISH SOAP-$", "4.00 T"), ("SC CARD SAVINGS", "1.25"), ("CRUNCHY SNACK", "6.49 B"), ("Valued Customer", "*******1234")]
+private let items = [("PEAK CANS 6PK-$", "4.00 T"), ("Age Restricted: 21", ""), ("SC CARD SAVINGS", "1.25"), ("DISH SOAP-$", "4.00 T"), ("SC CARD SAVINGS", "1.25"), ("CRUNCHY SNACK", "6.49 B"), ("Valued Customer", "*******1234")]
 
 @Test(arguments: [0, 0.01, -0.01, 0.02, -0.02, 0.035, -0.035])
 func tiltedWithoutASubtotal(_ tilt: Double) throws {
     let d = try read(items + end, tilt: tilt)
-    #expect(d.items.map(\.name) == ["GARDEN GLOVES", "DISH SOAP", "CRUNCHY SNACK"] && d.items.map(\.cents) == [400, 400, 649])
+    #expect(d.items.map(\.name) == ["PEAK CANS 6PK", "DISH SOAP", "CRUNCHY SNACK"] && d.items.map(\.cents) == [400, 400, 649])
     // The letters and the two rates show which one is food.
-    #expect(d.items.map(\.category) == [.general, .general, .groceries])
-    #expect(d.taxCents == 81 && d.totalCents == 1530 && d.placeID == "fort-collins" && d.date == TaxDate("2026-11-14") && d.doubts.isEmpty)
+    #expect(d.items.map(\.category) == [.alcohol, .general, .groceries])
+    #expect(d.printedTaxes == [.init(letter: "A", ratePer100k: 2250, cents: 33), .init(letter: "B", ratePer100k: 6050, cents: 48)])
+    #expect(d.taxCents == 81 && d.totalCents == 1530 && d.placeID == "fort-collins" && d.date == TaxDate("2026-11-14") && d.doubts == [.ageRestricted(["PEAK CANS 6PK"])])
 }
 
 @Test func missingDollarsAreWorkedOut() throws {
     var rows = items
     rows[5].1 = ".49 B"
     let d = try read(rows + end)
-    #expect(d.items.map(\.cents) == [400, 400, 649] && d.items[2].category == .groceries && d.doubts == [.priceCorrected("CRUNCHY SNACK")])
+    #expect(d.items.map(\.cents) == [400, 400, 649] && d.items[2].category == .groceries && d.doubts.contains(.priceCorrected("CRUNCHY SNACK")))
     // A price that really is under a dollar stays as it is.
     rows[5].1 = "0.49 B"
     #expect(try read(rows + end).items.map(\.cents) == [400, 400, 49])
@@ -66,4 +67,9 @@ func shortenedFort(_ line: String, _ place: String) throws { #expect(try read([(
         let d = try read([("LAMP", "30.00"), (line, "")])
         #expect(!d.doubts.contains(.garbledPlace) && d.placeID == nil, "\(line): \(d.placeID ?? "")")
     }
+}
+
+@Test func alcoholByName() {
+    for name in ["AMBER ALE 12OZ", "LAGER 6PK", "RED WINE 750ML", "VODKA"] { #expect(ReceiptReader.guessCategory(name) == .alcohol, "\(name)") }
+    for name in ["ROOT BEER", "GINGER ALE", "WINE GLASSES", "RED WINE VINEGAR", "BEER BRATS", "SALE SHIRT"] { #expect(ReceiptReader.guessCategory(name) != .alcohol, "\(name)") }
 }

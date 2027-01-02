@@ -4,6 +4,8 @@ import TaxEngine
 struct Scan: Encodable { let form: Form, doubts: [Doubt] }
 
 struct Review: Encodable {
+    /// One of the sales tax lines on the receipt, to compare.
+    struct Printed: Encodable { let name: String, cents: Int }
     struct Fee: Encodable { let id: String, name: Marked }
     /// A state charge that can be added by hand, with the amount for one.
     struct Charge: Encodable { let id: String, name: Marked, cents: Int, group: String }
@@ -20,6 +22,7 @@ struct Review: Encodable {
     var addableCharges: [Charge] = [], chargesNote: Marked?
     var taxNote: Marked?
     /// Worked out from the fields, to compare with the receipt.
+    var printedTaxes: [Printed] = []
     var subtotalCents: Int?, addedCents: Int?, totalNote: Marked?
     /// Set while the tax is missing and can be estimated.
     var estimateCents: Int?, estimateLabel: String?
@@ -35,6 +38,7 @@ extension Bridge {
         form.merchant = draft.merchant ?? ""
         (form.date, form.placeID, form.taxCents, form.feeCents) = (draft.date, draft.placeID, draft.taxCents, draft.feeCents)
         form.items = draft.items.map { .init(name: $0.name, cents: $0.cents, category: $0.category, gallonThousandths: $0.gallonThousandths) }
+        form.printedTaxes = draft.printedTaxes
         (form.isDelivery, form.totalCents) = (draft.isDelivery, draft.totalCents)
         return Scan(form: form, doubts: draft.doubts.map(describe))
     }
@@ -86,6 +90,7 @@ extension Bridge {
         ids += (place?.localFees ?? []).map(\.id)
         ids += listed
         r.addableCharges = engine.addableCharges(on: form.date).filter { form.feeCents[$0.id] == nil }.map { .init(id: $0.id, name: Marked($0.name), cents: $0.cents, group: $0.group) }
+        if let taxes = form.printedTaxes, taxes.reduce(0, { $0 + $1.cents }) == form.taxCents { r.printedTaxes = taxes.map { .init(name: $0.nameAndRate, cents: $0.cents) } }
         if !form.items.isEmpty { r.subtotalCents = form.subtotalCents }
         if form.hasAmounts { (r.addedCents, r.totalNote) = (form.addedCents, TaxRules.totalNote(added: form.addedCents, printed: form.totalCents).map(Marked.init)) }
         if !listed.isEmpty { r.chargesNote = Marked(TaxRules.listedChargeHint) }
@@ -157,6 +162,7 @@ extension Bridge {
         case .priceFilledIn(let name): ("", "The price of \"\(name)\" wasn't readable, so it was worked out from the tax lines.")
         case .placeFromRates: ("", "The city wasn't readable, so it was picked by the tax rates. Check that it's right.")
         case .garbledPlace: ("", "The city was hard to read. Check that it's right.")
+        case .ageRestricted(let names): ("", TaxRules.ageNote(names))
         case .groupedByRate: ("", "Some items weren't readable, so they are grouped by the tax rates on the receipt.")
         case .ammunitionTax: ("", "A 6.5% charge looks like the state's Firearms and Ammunition Excise Tax. Check that these items are right.")
         // Apple's model isn't on Android.

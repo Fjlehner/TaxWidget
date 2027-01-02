@@ -29,7 +29,7 @@ extension ReceiptReader {
     private func applyingTypes(_ types: [Int: ItemCategory], to draft: ReceiptDraft) -> ReceiptDraft {
         let original = draft, open = Set(unsettledItems(draft))
         // The model has no kind for software, so its "other" says nothing against it.
-        let types = types.filter { i, type in !(type == .general && draft.items.indices.contains(i) && draft.items[i].category == .downloadedSoftware) }
+        let types = types.filter { i, type in !(type == .general && draft.items.indices.contains(i) && [.downloadedSoftware, .alcohol].contains(draft.items[i].category)) }
         // Boulder's and Aspen's own taxes cover parts and liquid without nicotine. The state's doesn't.
         let sorted = draft.highestTaxPercent >= 50 ? types : types.filter { i, type in
             ![.vape, .nicotine].contains(type) || !(draft.items.indices.contains(i) && Self.lacksNicotineTax(draft.items[i].name))

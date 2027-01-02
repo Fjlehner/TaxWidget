@@ -352,3 +352,19 @@ private let mixed = [furniture, gas, ammunition].enumerated().map { i, f in var 
     f.totalCents = nil
     #expect(review(f).addedCents == 30_08 && review(f).totalNote == nil)
 }
+
+/// The receipt's own Tax A and Tax B, from the scan to the saved receipt's page and its backup.
+@Test func printedTaxLinesAreKeptAndExplained() throws {
+    let rows = ["CORNER GROCERY", "PEAK CANS 6PK 8.00 T", "Age Restricted: 21", "CRUNCHY SNACK 6.49 B", "TAX 0.81", "BALANCE 15.30", "FT. COLLINS CO 80524", "2.250% Tax A 0.33", "6.050% Tax B 0.48", "TOTAL TAX 0.81", "11/14/2026"]
+    let scan = bridge.scan(rows.enumerated().map { .init(text: $0.element, x: 0.1, y: Double($0.offset) * 0.03, w: 0.8, h: 0.02) }, today: TaxDate("2027-01-01")!)
+    #expect(scan.form.items.map(\.category) == [.alcohol, .groceries] && scan.form.printedTaxes?.map(\.cents) == [33, 48])
+    var request = Request(op: "review")
+    request.form = scan.form
+    #expect(bridge.review(request).printedTaxes.map(\.name) == ["Tax A, 2.25%", "Tax B, 6.05%"])
+    request.form?.taxCents = 90
+    #expect(bridge.review(request).printedTaxes.isEmpty)
+    let page = String(decoding: try JSONEncoder().encode(Screen(bridge: bridge, forms: [], params: [:], settings: [:], today: TaxDate("2027-01-01")!).receipt(scan.form)), as: UTF8.self)
+    for words in ["Tax A, 2.25%", "for alcohol", "Both apply to alcohol, 8.3% in all", "Liquor Tax", "8¢ a gallon for beer", "show the volume"] { #expect(page.contains(words), "\(words)") }
+    let back = BackupFile.restore(try BackupFile.text([Saved(addedAt: 5, form: scan.form)], settings: [:]).text, here: [])
+    #expect(back.added.first?.form.printedTaxes == scan.form.printedTaxes)
+}

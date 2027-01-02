@@ -47,6 +47,12 @@ extension Screen {
         page.sections.append(Section("Who got the sales tax", footer: b.printedTaxCents == 0 ? nil
             : "\(isEstimated ? "The receipt doesn't show the sales tax, so it is estimated." : "The sales tax comes from the receipt.") The split is calculated from the rates on that date.", who))
 
+        // The receipt's own tax lines, such as Tax A and Tax B.
+        if let printed = engine.printedTaxes(form.printedTaxes, in: receipt) {
+            page.sections.append(Section("The sales tax lines on the receipt", footer: PrintedTaxes.footer, printed.lines.map { .pair($0.tax.nameAndRate, money($0.tax.cents), detail: $0.detail) }
+                + (printed.explanation.map { [.text($0, "small")] } ?? [])))
+        }
+
         // Each charge, with the law behind it.
         func charges(_ title: String, _ footer: String, where include: (FeeCheck) -> Bool) {
             let rows = b.fees.filter(include).map { fee in
@@ -111,7 +117,7 @@ extension Screen {
 
     // MARK: A tax the store's supplier paid, which no receipt shows (HiddenTaxSection)
 
-    private func amount(_ r: HiddenTax.Rate) -> String { r.packCents.map(money) ?? percent(Double(r.ratePer100k ?? 0) / 1000, digits: 1) }
+    private func amount(_ r: HiddenTax.Rate) -> String { r.perVolume ?? r.packCents.map(money) ?? percent(Double(r.ratePer100k ?? 0) / 1000, digits: 1) }
 
     private func section(_ tax: HiddenTax, priceCents: Int, on date: TaxDate) -> Section? {
         guard let rate = tax.rate(on: date) else { return nil }
@@ -120,6 +126,8 @@ extension Screen {
         var details: [String] = []
         if let pack = rate.packCents {
             details.append("\(who) \(amount(rate)) for each pack of 20 cigarettes\(next). A carton of 10 packs is \(money(pack * 10)).")
+        } else if let volume = rate.perVolume {
+            details.append("The state charges the \(tax.payer ?? "distributor") \(volume).")
         } else {
             details.append("The state charges the \(tax.payer ?? "distributor") \(amount(rate)) of \(tax.basis ?? "the manufacturer's list price")\(next).")
         }
@@ -127,7 +135,7 @@ extension Screen {
             details.append("Usually no more than about \(money(most)) of the \(money(priceCents)) price. It could be more if the supplier gave a discount or the store sold at a loss.")
         }
         if let note = rate.note { details.append(note) }
-        let footer = (rate.packCents == nil ? "Receipts don't show \(tax.basis == nil ? "the list price" : "that amount"), so the exact amount isn't known and isn't in the total above. "
+        let footer = (rate.packCents == nil ? "Receipts don't show \(rate.perVolume != nil ? "the volume" : tax.basis == nil ? "the list price" : "that amount"), so the exact amount isn't known and isn't in the total above. "
             : "The app doesn't count packs, so this isn't in the total above. ") + tax.footnote
         return Section(tax.jurisdiction == nil ? "Hidden in the price" : "City tax", footer: footer,
                        [.stack([.pair(tax.name, rate.packCents == nil ? "Amount not shown" : "\(amount(rate)) a pack")] + details.map { .text($0, "small") } + law(tax.law(on: date), paidCents: 0))])

@@ -23,6 +23,8 @@ public struct ReceiptDraft: Sendable {
         var taxLetter: String?
         /// The price starts with a point, so its dollars may not have been read.
         var isCutOff = false
+        /// The receipt says the buyer has to be 21. That number is often cut off.
+        var isAgeRestricted = false
         public init(name: String, cents: Int, category: ItemCategory, gallonThousandths: Int? = nil) {
             (self.name, self.cents, self.category, self.gallonThousandths) = (name, cents, category, gallonThousandths)
         }
@@ -47,6 +49,8 @@ public struct ReceiptDraft: Sendable {
         case placeFromRates
         /// The city was misread by a letter or two, and only one place has a name that close.
         case garbledPlace
+        /// The receipt says these need an age check, so they are listed as alcohol.
+        case ageRestricted([String])
         /// The date is damaged, so a digit may be wrong.
         case garbledDate
         /// The gallons weren't readable at all, or were worked out from the amount and the price.
@@ -61,7 +65,7 @@ public struct ReceiptDraft: Sendable {
     struct TaxGroup: Sendable, Equatable { var cents: Int, rate: Int }
     var taxGroups: [TaxGroup] = []
     /// A tax line with its rate but not what it was charged on, such as "2.250% Tax A 0.33".
-    struct TaxRate: Sendable, Equatable { var rate: Int, cents: Int }
+    struct TaxRate: Sendable, Equatable { var rate: Int, cents: Int, letter: String? }
     var taxRates: [TaxRate] = []
     var taxLines: [Int] = []
     var tipCents = 0
@@ -86,6 +90,10 @@ public struct ReceiptDraft: Sendable {
     public var items: [Item] = []
     public var taxCents: Int?
     public var feeCents: [String: Int] = [:]
+    /// The sales tax by rate, when the receipt lists it that way and it adds up.
+    public var printedTaxes: [PrintedTax]? {
+        taxRates.count > 1 && taxRates.reduce(0) { $0 + $1.cents } == taxCents ? taxRates.map { .init(letter: $0.letter, ratePer100k: $0.rate, cents: $0.cents) } : nil
+    }
     /// Everything paid, including any tip.
     public var totalCents: Int?
     public var isDelivery = false
@@ -400,7 +408,7 @@ public struct ReceiptReader: Sendable {
     /// Returns a score for how well the amounts fit together.
     private func readAmounts(_ rows: [Row], into draft: inout ReceiptDraft) -> Double {
         var subtotal: Int?, total: Int?, taxes: [Int] = [], totalTax: Int?, reachedTotals = false, score = 0.0, tips = 0
-        var nameless: Int?, savings = 0
+        var nameless: Int?, savings = 0, isNextRestricted = false
         if Self.isRegistration(rows) { return readRegistration(rows, into: &draft) }
         let words = rows.map { $0.text.lowercased() }
         let isUtilityBill = words.contains { $0.contains(/\b(kwh|therms?)\b/) } || rows.contains { Self.listedCharge($0, onPhoneBill: false) == FeeCheck.energyAssistanceID }
@@ -417,6 +425,10 @@ public struct ReceiptReader: Sendable {
             // Some receipts print the total at the top, so it only ends the items once there are some.
             let hasAmounts = !draft.items.isEmpty || subtotal != nil
             if case .payment = kind(of: row), hasAmounts { reachedTotals = true }
+            if row.key.contains("agerestricted"), !row.text.contains(/\b1[68]\b/), !reachedTotals {
+                // A tilted photo can put the first one above its item.
+                if draft.items.isEmpty { isNextRestricted = true } else { draft.items[draft.items.count - 1].isAgeRestricted = true }
+            }
             guard let cents = row.cents else {
                 if case .item = kind(of: row), !reachedTotals, !draft.items.isEmpty, row.key.count > 3 {
                     if let i = nameless { draft.items[i].name = Self.itemName(row.label); nameless = nil; continue } 
@@ -453,6 +465,7 @@ public struct ReceiptReader: Sendable {
                 } else {
                     draft.items.append(.init(name: Self.itemName(row.label), cents: cents, category: .general))
                     draft.items[draft.items.count - 1].taxLetter = row.text.firstMatch(of: /\d\s([A-Z])$/).map { String($0.1) }
+                    (draft.items[draft.items.count - 1].isAgeRestricted, isNextRestricted) = (isNextRestricted, false)
                     draft.items[draft.items.count - 1].isCutOff = row.text.contains(/(^|\s)\$?\.\d{2}(\s[A-Z])?$/)
                     // Some stores print a code, quantity and unit price, with the name on the next line.
                     nameless = row.key.count <= 3 && row.label.contains(/\d{5}|\$\s?\d/) ? draft.items.count - 1 : nil
@@ -547,9 +560,13 @@ public struct ReceiptReader: Sendable {
         draft.typesAreSettled = ride || restaurant || isUtilityBill || draft.items.allSatisfy(\.category.isFuel) && fuel != nil
         for i in draft.items.indices where !draft.items[i].category.isFuel {
             draft.items[i].category = ride ? .ride : isUtilityBill ? .homeEnergy : restaurant ? .preparedFood : Self.guessCategory(draft.items[i].name)
+            // Tobacco and nicotine need an age check too, but those are usually named.
+            if draft.items[i].category == .general, draft.items[i].isAgeRestricted, !draft.isFromMarijuanaStore { draft.items[i].category = .alcohol }
             // Software in a box was already taxed before 2027, like other goods.
             if draft.items[i].category == .general, (draft.taxCents ?? 0) == 0, Self.isSoftware(draft.items[i].name) { draft.items[i].category = .downloadedSoftware }
         }
+        let checked = draft.items.filter { $0.category == .alcohol && $0.isAgeRestricted && Self.guessCategory($0.name) != .alcohol }.map(\.name)
+        if !checked.isEmpty { draft.doubts.append(.ageRestricted(checked)) }
         return score
     }
 
@@ -566,7 +583,9 @@ public struct ReceiptReader: Sendable {
     static func taxRate(_ text: String, tax: Int) -> ReceiptDraft.TaxRate? {
         guard tax > 0, !text.contains("@"), let m = text.firstMatch(of: /^\W*(\d{1,2})\s?[.,]\s?(\d{1,3})\s*%/), let whole = Int(m.1), (1...15).contains(whole),
               let part = Int(m.2 + String(repeating: "0", count: 3 - m.2.count)) else { return nil }
-        return .init(rate: whole * 1000 + part, cents: tax)
+        // Only the letter after "Tax", which is often misread.
+        let letter = text.firstMatch(of: /%\s*\w{3,4}\s+([A-Z])\b/).map { String($0.1) }
+        return .init(rate: whole * 1000 + part, cents: tax, letter: letter)
     }
 
     /// Finds the state's gun and ammunition tax when the receipt doesn't name it clearly.
@@ -610,7 +629,7 @@ public struct ReceiptReader: Sendable {
     private func useTaxRates(_ draft: inout ReceiptDraft) {
         guard !draft.taxRates.isEmpty, !draft.typesAreSettled, draft.feeCents[FeeCheck.exciseID] == nil, let date = draft.date, let place = draft.placeID,
               draft.taxRates.reduce(0, { $0 + $1.cents }) == draft.taxCents, (1...14).contains(draft.items.count),
-              draft.items.allSatisfy({ $0.cents > 0 && [.general, .groceries, .preparedFood].contains($0.category) }) else { return }
+              draft.items.allSatisfy({ $0.cents > 0 && [.general, .groceries, .preparedFood, .alcohol].contains($0.category) }) else { return }
         let known = rates(in: place, on: date)
         guard let high = known[.general], let low = known[.groceries], high > low else { return }
         func near(_ a: Int, _ b: Int) -> Bool { abs(a - b) <= 5 }
@@ -621,7 +640,7 @@ public struct ReceiptReader: Sendable {
             var bases = isStacked ? [(high - low, goods), (low, all)] : [(high, goods), (low, foodCents)]
             bases.removeAll { $0.0 == 0 || $0.1 == 0 }
             return bases.count == draft.taxRates.count && bases.allSatisfy { base in
-                draft.taxRates.contains { near($0.rate, base.0) && abs(base.1 * $0.rate - $0.cents * 100_000) <= 100_000 }
+                !food.contains { draft.items[$0].category == .alcohol } && draft.taxRates.contains { near($0.rate, base.0) && abs(base.1 * $0.rate - $0.cents * 100_000) <= 100_000 }
             }
         }
         func subsets(_ groups: [[Int]]) -> [Set<Int>] { (0..<(1 << groups.count)).map { mask in Set(groups.indices.filter { mask >> $0 & 1 == 1 }.flatMap { groups[$0] }) }.filter(fits) }
@@ -670,7 +689,7 @@ public struct ReceiptReader: Sendable {
         guard let place = draft.placeID else { return }
         let rates = rates(in: place)
         func category(_ rate: Int, now: ItemCategory) -> ItemCategory? {
-            func fits(_ c: ItemCategory) -> Bool { rates[c].map { abs($0 - rate) <= 5 } ?? false }
+            func fits(_ c: ItemCategory) -> Bool { rates[c == .alcohol ? .general : c].map { abs($0 - rate) <= 5 } ?? false }
             return fits(now) ? now : [.general, .groceries, .preparedFood].first(where: fits)
         }
         // A rate the app doesn't know says nothing about the items.
@@ -780,6 +799,8 @@ public struct ReceiptReader: Sendable {
             if words.contains(where: { ["tobacco", "cigar", "cigars", "cigarillo", "cigarillos", "swisher", "copenhagen", "skoal", "snus"].contains($0) }),
                !words.contains(where: { ["cutter", "lighter", "case", "humidor"].contains($0) }) { return .tobacco }
         }
+        if name.lowercased().contains(/\b(beers?|ale|ipa|lager|stout|pilsner|wine|vodka|whiske?y|bourbon|tequila|champagne|prosecco|merlot|cabernet|chardonnay|sauvignon)\b/),
+           !name.lowercased().contains(/\b(root|ginger|vinegar|cooking|glass(es)?|opener|rack|mug|batter(ed)?|bread|cheese|brats?|sauce|charms?|cooler|bag|boots?)\b/) { return .alcohol }
         return words.contains { foods.contains($0) } ? .groceries : .general
     }
 

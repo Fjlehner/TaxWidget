@@ -81,6 +81,8 @@ public enum ItemCategory: String, Codable, Sendable, CaseIterable {
     case cigarettes
     /// Cigars, chewing tobacco, snuff and pipe tobacco. Taxed like general goods.
     case tobacco
+    /// Beer, wine and spirits. The state doesn't count them as food, so they are taxed like general goods.
+    case alcohol
     /// Recreational marijuana, which has the state's own sales tax and often a city's too.
     case retailMarijuana
     /// Marijuana bought with a medical card. Taxed like general goods.
@@ -92,7 +94,7 @@ public enum ItemCategory: String, Codable, Sendable, CaseIterable {
     case recyclingMachinery, factoryBuiltHome, diapers, periodProducts, energyStorage, lowCarbonMaterials
 
     /// Taxed at the general rate unless a jurisdiction says otherwise.
-    var isGeneralGoods: Bool { [.general, .ammunition, .vape, .nicotine, .tobacco, .retailMarijuana, .medicalMarijuana].contains(self) }
+    var isGeneralGoods: Bool { [.general, .ammunition, .vape, .nicotine, .tobacco, .alcohol, .retailMarijuana, .medicalMarijuana].contains(self) }
 }
 
 /// How well a rate is backed up. Anything but `official` is reported with the result.
@@ -216,10 +218,12 @@ public struct ExciseTax: Codable, Sendable {
 public struct HiddenTax: Codable, Sendable {
     public struct Rate: Codable, Sendable {
         public let from: TaxDate
-        /// A share of the manufacturer's list price, not of the store's price. Either this or `packCents` is set.
+        /// A share of the manufacturer's list price, not of the store's price. Only one of the three amounts is set.
         public let ratePer100k: Int?
         /// A fixed amount for each pack of 20 cigarettes.
         public let packCents: Int?
+        /// Amounts by volume, in words, such as "8¢ a gallon for beer".
+        public let perVolume: String?
         /// Where the rate comes from, when more than one law adds to it.
         public let note: String?
         /// Set when an earlier law than the tax's own `reason` was behind this rate.
@@ -241,7 +245,7 @@ public struct HiddenTax: Codable, Sendable {
     /// The law behind the rate on a date, and since when.
     public func law(on date: TaxDate) -> ChargeLaw {
         let reason = rate(on: date)?.reason ?? reason
-        return ChargeLaw(from: rates.first { ($0.reason ?? self.reason) == reason }?.from, reason: reason, note: nil, explainedBy: nil)
+        return ChargeLaw(from: rate(on: date)?.perVolume != nil ? nil : rates.first { ($0.reason ?? self.reason) == reason }?.from, reason: reason, note: nil, explainedBy: nil)
     }
 
     /// Nil before the tax began.
@@ -360,7 +364,7 @@ public struct TaxRules: Codable, Sendable {
         for tax in hiddenTaxes ?? [] {
             try check(tax.jurisdiction.map { id in jurisdictions.contains { $0.id == id } } ?? true, "\(tax.id): unknown jurisdiction")
             try check(!tax.appliesTo.isEmpty && !tax.rates.isEmpty && zip(tax.rates, tax.rates.dropFirst()).allSatisfy { $0.from < $1.from }
-                      && tax.rates.allSatisfy { ($0.ratePer100k == nil) != ($0.packCents == nil) && (1...100_000).contains($0.ratePer100k ?? $0.packCents ?? 0) }, "\(tax.id): bad hidden tax")
+                      && tax.rates.allSatisfy { [$0.ratePer100k != nil, $0.packCents != nil, $0.perVolume != nil].count { $0 } == 1 && (1...100_000).contains($0.ratePer100k ?? $0.packCents ?? 1) }, "\(tax.id): bad hidden tax")
         }
         for j in jurisdictions {
             try check(!j.rates.isEmpty, "\(j.id): no rates")

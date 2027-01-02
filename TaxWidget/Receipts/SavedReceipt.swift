@@ -22,6 +22,8 @@ struct ReceiptForm: Codable, Equatable {
     /// True when the receipt didn't show the tax, so it comes from the rates. Missing on receipts saved before this was added.
     var taxIsEstimated: Bool?
     var feeCents: [String: Int] = [:]
+    /// The sales tax by rate, when the receipt lists it that way. Missing on receipts saved before this was added.
+    var printedTaxes: [PrintedTax]?
     var isDelivery = false
     /// Everything paid, including any tip. Missing on receipts saved before this was added.
     var totalCents: Int?
@@ -37,6 +39,7 @@ struct ReceiptForm: Codable, Equatable {
         items = draft.items.map { Item(name: $0.name, cents: $0.cents, category: $0.category, gallonThousandths: $0.gallonThousandths) }
         taxCents = draft.taxCents
         feeCents = draft.feeCents
+        printedTaxes = draft.printedTaxes
         isDelivery = draft.isDelivery
         totalCents = draft.totalCents
     }

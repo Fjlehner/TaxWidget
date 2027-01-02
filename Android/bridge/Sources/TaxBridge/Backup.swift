@@ -12,14 +12,14 @@ struct BackupFile: Encodable {
     private struct Receipt: Encodable {
         struct Item: Encodable { let id: UUID, name: String, cents: Int, category: ItemCategory, gallonThousandths: Int? }
         struct Contents: Encodable {
-            let merchant: String, date: TaxDate?, placeID: String?, items: [Item], taxCents: Int?, taxIsEstimated: Bool?, feeCents: [String: Int], isDelivery: Bool, totalCents: Int?, isBusiness: Bool?
+            let merchant: String, date: TaxDate?, placeID: String?, items: [Item], taxCents: Int?, taxIsEstimated: Bool?, feeCents: [String: Int], printedTaxes: [PrintedTax]?, isDelivery: Bool, totalCents: Int?, isBusiness: Bool?
         }
         let addedAt: Double, form: Contents
         init(_ s: Saved) {
             let f = s.form
             addedAt = s.addedAt
             form = Contents(merchant: f.merchant, date: f.date, placeID: f.placeID, items: f.items.map { .init(id: UUID(), name: $0.name, cents: $0.cents, category: $0.category, gallonThousandths: $0.gallonThousandths) },
-                            taxCents: f.taxCents, taxIsEstimated: f.taxIsEstimated, feeCents: f.feeCents, isDelivery: f.isDelivery, totalCents: f.totalCents, isBusiness: f.isBusiness)
+                            taxCents: f.taxCents, taxIsEstimated: f.taxIsEstimated, feeCents: f.feeCents, printedTaxes: f.printedTaxes, isDelivery: f.isDelivery, totalCents: f.totalCents, isBusiness: f.isBusiness)
         }
     }
     private static let currentVersion = 1

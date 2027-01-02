@@ -101,6 +101,11 @@ struct ReviewView: View {
                 }
                 Section {
                     if !isTaxMissing { taxField }
+                    if let taxes = form.printedTaxes, taxes.reduce(0, { $0 + $1.cents }) == form.taxCents {
+                        ForEach(Array(taxes.enumerated()), id: \.offset) { _, tax in
+                            LabeledContent(tax.nameAndRate) { Text(tax.cents.dollars).monospacedDigit() }.font(.subheadline).foregroundStyle(.secondary).padding(.leading, 16)
+                        }
+                    }
                     if form.isDelivery && !form.isRide { fee(FeeCheck.deliveryID) }
                     if form.isRide { fee(FeeCheck.rideID); fee(FeeCheck.driverSupportID) }
                     if showsExcise { fee(FeeCheck.exciseID).id(form.feeCents[FeeCheck.exciseID] == nil) }
@@ -276,6 +281,7 @@ struct ReviewView: View {
         case .priceFilledIn(let name): "The price of \"\(name)\" wasn't readable, so it was worked out from the tax lines."
         case .placeFromRates: "The city wasn't readable, so it was picked by the tax rates. Check that it's right."
         case .garbledPlace: "The city was hard to read. Check that it's right."
+        case .ageRestricted(let names): TaxRules.ageNote(names)
         case .groupedByRate: "Some items weren't readable, so they are grouped by the tax rates on the receipt."
         case .typesFromAI: "Apple Intelligence on your iPhone picked some of these types, so check them."
         case .amountsFromAI: "Apple Intelligence on your iPhone read these items and amounts. They add up to the total, but check the names and prices."

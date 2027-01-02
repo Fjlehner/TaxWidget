@@ -177,6 +177,7 @@ extension ItemCategory {
         case .nicotine: "Nicotine products (pouches and similar)"
         case .cigarettes: "Cigarettes"
         case .tobacco: "Tobacco products"
+        case .alcohol: "Alcohol beverages (from a store)"
         case .retailMarijuana: "Retail marijuana and retail marijuana products"
         case .medicalMarijuana: "Medical marijuana"
         case .gasoline: "Gasoline"
@@ -236,10 +237,7 @@ extension TaxEngine {
 /// The wording both apps show.
 extension LocalTax {
     /// "2.9%"
-    public var rateText: String {
-        let digits = String(ratePer100k % 1000 + 1000).dropFirst(), end = digits.lastIndex { $0 != "0" }
-        return "\(ratePer100k / 1000)" + (end.map { "." + digits[...$0] } ?? "") + "%"
-    }
+    public var rateText: String { TaxEngineText.rate(ratePer100k) }
     public var exemptionText: String {
         guard let exemptions else { return "The state doesn't list its exemptions." }
         if exemptions.map(\.letter) == ["W"] { return "Collects its own sales tax. Contact for exemptions (W)." }
