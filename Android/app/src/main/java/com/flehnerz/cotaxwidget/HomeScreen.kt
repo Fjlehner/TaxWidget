@@ -43,6 +43,8 @@ const val PAGES = "https://github.com/Fjlehner/TaxWidget-privacy/blob/main/"
         Text("TaxWidget", Modifier.padding(top = 4.dp).semantics { heading() }, fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold)
         if (isEmpty) Empty(choices + AddChoice("See upcoming tax changes", R.drawable.ic_soon) { act.open("changes", emptyMap()) } + AddChoice("Restore a backup", R.drawable.ic_restore) { act.open("backup", emptyMap()) }) else Sections(home, act)
         Version(Modifier.align(if (isEmpty) Alignment.CenterHorizontally else Alignment.Start))
+        Text("TaxWidget is not a government app and isn't affiliated with the State of Colorado or any city or county. Its facts come from public records and some news reports, and it links to its sources.",
+            Modifier.padding(horizontal = 16.dp), look.faint, textAlign = if (isEmpty) TextAlign.Center else TextAlign.Start, style = small)
         Spacer(Modifier.navigationBarsPadding().height(24.dp))
     }
 }
